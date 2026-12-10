@@ -118,7 +118,18 @@ export const translations = {
       titleHighlight: 'Sucesso',
       description: 'Conheça alguns dos nossos projetos mais recentes e veja como transformamos desafios em resultados tangíveis.',
       resultLabel: 'Resultado:',
+      featuredLabel: 'Caso em Destaque',
+      visitLabel: 'Acessar Plataforma',
       items: [
+        {
+          title: 'SublimStudio — Estúdio Web 2D/3D para Sublimação',
+          client: 'sublimation.web.app',
+          description: 'Plataforma web completa para criação de artes personalizadas com editor Canvas 2D, geração com IA, modelos editáveis em camadas e visualização em Mockup 3D realista em tempo real.',
+          result: '2D + Mockup 3D 360°',
+          url: 'https://sublimation.web.app',
+          imageLight: '/assets/aistudio/image_473a382c.png',
+          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+        },
         {
           title: 'Automação de Linha de Produção',
           client: 'Indústria Alimentícia',
@@ -301,7 +312,18 @@ export const translations = {
       titleHighlight: 'Stories',
       description: 'Discover some of our most recent projects and see how we transform challenges into tangible results.',
       resultLabel: 'Result:',
+      featuredLabel: 'Featured Case Study',
+      visitLabel: 'Open Platform',
       items: [
+        {
+          title: 'SublimStudio — 2D/3D Web Sublimation Studio',
+          client: 'sublimation.web.app',
+          description: 'Full-featured web platform for custom print design featuring a 2D Canvas editor, AI-assisted creation, layered templates, and real-time realistic 3D Mockup preview.',
+          result: '2D + 360° 3D Mockup',
+          url: 'https://sublimation.web.app',
+          imageLight: '/assets/aistudio/image_473a382c.png',
+          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+        },
         {
           title: 'Production Line Automation',
           client: 'Food Industry',
@@ -484,7 +506,18 @@ export const translations = {
       titleHighlight: 'Éxito',
       description: 'Conozca algunos de nuestros proyectos más recientes y vea cómo transformamos desafíos en resultados tangibles.',
       resultLabel: 'Resultado:',
+      featuredLabel: 'Caso Destacado',
+      visitLabel: 'Visitar Plataforma',
       items: [
+        {
+          title: 'SublimStudio — Estudio Web 2D/3D para Sublimación',
+          client: 'sublimation.web.app',
+          description: 'Plataforma web completa para diseño de artes personalizadas con editor Canvas 2D, creación asistida por IA, plantillas editables por capas y vista previa en Mockup 3D realista en tiempo real.',
+          result: '2D + Mockup 3D 360°',
+          url: 'https://sublimation.web.app',
+          imageLight: '/assets/aistudio/image_473a382c.png',
+          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+        },
         {
           title: 'Automatización de Línea de Producción',
           client: 'Industria Alimenticia',
