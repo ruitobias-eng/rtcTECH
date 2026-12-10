@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, TrendingUp, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/LanguageContext';
-import heroAutomationImg from '@/assets/images/rtctech_hero_automation_1796941029700.jpg';
+import heroAutomationImg from '@/assets/images/linear_hero_automation_1796944980837.jpg';
 
 export default function Hero() {
   const { t } = useLanguage();
