@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, TrendingUp, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/LanguageContext';
+import heroAutomationImg from '@/assets/images/rtctech_hero_automation_1796941029700.jpg';
 
 export default function Hero() {
   const { t } = useLanguage();
@@ -43,7 +44,7 @@ export default function Hero() {
               className="text-4xl md:text-6xl lg:text-7xl font-extrabold mb-3 leading-tight tracking-tight"
             >
               <span className="text-foreground">rtc</span>
-              <span className="text-accent">TECH</span>
+              <span className="text-amber-600 dark:text-yellow-400">TECH</span>
               <br />
               <span className="text-2xl md:text-4xl lg:text-5xl font-bold text-foreground mt-1 block">
                 {t.hero.engineering || "Engenharia 5.0"}
@@ -94,7 +95,7 @@ export default function Hero() {
                 onClick={() => scrollToSection('projetos')}
                 size="lg"
                 variant="outline"
-                className="border-2 border-accent text-accent hover:bg-accent hover:text-accent-foreground font-bold text-base px-7 py-4 transition-all duration-300 rounded-xl"
+                className="border-2 border-amber-600 dark:border-yellow-400 text-amber-700 dark:text-yellow-400 hover:bg-yellow-400 hover:border-yellow-400 hover:text-black font-bold text-base px-7 py-4 transition-all duration-300 rounded-xl"
               >
                 {t.hero.ctaProjects}
               </Button>
@@ -108,19 +109,16 @@ export default function Hero() {
             transition={{ duration: 0.9, delay: 0.4 }}
             className="relative mt-6 lg:mt-0"
           >
-            <div className="relative rounded-2xl overflow-hidden shadow-2xl border-2 border-accent/80 bg-zinc-900 group">
+            <div className="relative rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-500/80 dark:border-yellow-400/80 bg-zinc-900 group">
               <img
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68e02bfb1dd3ddcbb6543743/d6607d1ad_hero_image1.jpg"
-                alt="Automação Industrial - Robôs em linha de produção"
+                src={heroAutomationImg}
+                alt="Automação Industrial - Indústria 5.0 rtcTECH"
                 className="w-full h-auto object-cover min-h-[320px] max-h-[500px]"
-                onError={(e) => {
-                  // Fallback if image fails to load
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
+                referrerPolicy="no-referrer"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              <div className="absolute bottom-4 left-4 bg-black/85 backdrop-blur-md border border-accent/60 rounded-xl px-4 py-2">
-                <p className="text-accent font-extrabold text-xs tracking-wider uppercase">
+              <div className="absolute bottom-4 left-4 bg-black/85 backdrop-blur-md border border-yellow-400/60 rounded-xl px-4 py-2">
+                <p className="text-yellow-400 font-extrabold text-xs tracking-wider uppercase">
                   {t.hero.industry}
                 </p>
               </div>

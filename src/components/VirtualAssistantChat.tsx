@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { MessageSquare, X, Send, Bot, User, Sparkles, PhoneCall, RefreshCw, ChevronDown, CheckCheck } from "lucide-react";
-import assistantAvatar from "@/assets/images/dibibot_avatar_user_1784819267790.jpg";
+import assistantAvatar from "@/assets/images/rtctech_service_chatbot_1796941030439.jpg";
 
 interface Message {
   id: string;
@@ -27,9 +27,9 @@ const getClientFallbackResponse = (message: string): string => {
   } else if (lowerMsg.includes("banco de dados") || lowerMsg.includes("sql") || lowerMsg.includes("software") || lowerMsg.includes("sistema") || lowerMsg.includes("desenvolvimento") || lowerMsg.includes("programação")) {
     return `💻 **Desenvolvimento de Software & Banco de Dados**\n\nDesenvolvemos sistemas corporativos sob medida com arquitetura moderna e segura:\n- **Linguagens:** C#/.NET, Java, Python, C/C++, Flutter, Delphi e TypeScript\n- **Bancos de Dados:** PostgreSQL, SQL Server, Firebird, MySQL e MongoDB\n- **Arquitetura:** APIs REST/GraphQL, microsserviços, sistemas fiscais e automação comercial\n\nPrecisa desenvolver um software ou sistema sob medida?`;
   } else if (lowerMsg.includes("orçamento") || lowerMsg.includes("quote") || lowerMsg.includes("preço") || lowerMsg.includes("valor") || lowerMsg.includes("custo")) {
-    return `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode falar diretamente com nossa equipe técnica pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@dbti.com.br**!`;
+    return `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode falar diretamente com nossa equipe técnica pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@rtctech.com**!`;
   } else if (lowerMsg.includes("contato") || lowerMsg.includes("whatsapp") || lowerMsg.includes("telefone") || lowerMsg.includes("email") || lowerMsg.includes("falar")) {
-    return `Você pode falar com a equipe rtcTECH através dos canais oficiais:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@dbti.com.br\n📍 **Endereço:** Apiaí - SP, Brasil`;
+    return `Você pode falar com a equipe rtcTECH através dos canais oficiais:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@rtctech.com\n📍 **Endereço:** Apiaí - SP, Brasil`;
   } else if (lowerMsg.includes("clp") || lowerMsg.includes("plc") || lowerMsg.includes("scada") || lowerMsg.includes("ihm") || lowerMsg.includes("automação")) {
     return `A rtcTECH é especialista em **Automação Industrial & Indústria 5.0**! 🤖\n\nOferecemos:\n- Programação e integração de CLPs (Siemens, Rockwell, Schneider, Delta)\n- Desenvolvimento de sistemas SCADA e telas IHMs\n- Integração de sensores, atuadores e redes industriais (Modbus, Profinet, MQTT)\n- Células com robôs e cobots para otimização da produção\n\nQuer agendar uma avaliação técnica para sua fábrica?`;
   } else if (lowerMsg.includes("chatbot") || lowerMsg.includes("ia") || lowerMsg.includes("inteligência artificial") || lowerMsg.includes("atendimento")) {

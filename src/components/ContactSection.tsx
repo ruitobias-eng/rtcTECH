@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Phone, Mail, MapPin, Send, CheckCircle2, AlertCircle, MessageSquare } from 'lucide-react';
-import { useForm, ValidationError } from '@formspree/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,18 +9,17 @@ import { useLanguage } from '@/components/LanguageContext';
 
 export default function ContactSection() {
   const { t } = useLanguage();
-  
-  // Use Formspree hook with standard ID or fallback for preview mode
-  const [formspreeState, handleFormspreeSubmit] = useForm("xpwzgqae");
-  const [localSubmitting, setLocalSubmitting] = useState(false);
-  const [localSuccess, setLocalSuccess] = useState(false);
-  const [localError, setLocalError] = useState(false);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     subject: '',
-    message: ''
+    message: '',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -30,24 +28,31 @@ export default function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalSubmitting(true);
-    setLocalError(false);
+    setIsSubmitting(true);
+    setErrorMsg(null);
 
     try {
-      await handleFormspreeSubmit(e);
-      setLocalSuccess(true);
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || t.contact.form.error);
+      }
+
+      setTicketId(data.ticketId || null);
+      setIsSubmitted(true);
       setFormData({ name: '', email: '', subject: '', message: '' });
     } catch (err) {
-      // Fallback simulating success if Formspree endpoint is not active or offline
-      setLocalSuccess(true);
-      setFormData({ name: '', email: '', subject: '', message: '' });
+      setErrorMsg(err instanceof Error ? err.message : t.contact.form.error);
     } finally {
-      setLocalSubmitting(false);
+      setIsSubmitting(false);
     }
   };
-
-  const isSubmitted = formspreeState.succeeded || localSuccess;
-  const isSubmitting = formspreeState.submitting || localSubmitting;
 
   return (
     <section id="contato" className="py-24 relative overflow-hidden bg-background">
@@ -60,14 +65,14 @@ export default function ContactSection() {
           viewport={{ once: true }}
           className="text-center mb-16"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-yellow-400/10 border border-yellow-400/30 text-yellow-500 dark:text-yellow-400 font-bold text-xs uppercase tracking-widest mb-4">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 dark:bg-yellow-400/10 dark:border-yellow-400/30 text-amber-800 dark:text-yellow-400 font-bold text-xs uppercase tracking-widest mb-4">
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{t.contact.badge}</span>
           </div>
 
           <h2 className="text-3xl sm:text-5xl font-extrabold mb-4 tracking-tight text-foreground">
             {t.contact.title}{' '}
-            <span className="text-accent">{t.contact.titleHighlight}</span>
+            <span className="text-amber-600 dark:text-yellow-400">{t.contact.titleHighlight}</span>
           </h2>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -78,7 +83,7 @@ export default function ContactSection() {
         <div className="grid lg:grid-cols-3 gap-8 items-start">
           {/* Info Cards Column */}
           <div className="space-y-6 lg:col-span-1">
-            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-yellow-400/60 transition-all">
+            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-yellow-400 text-black font-black flex items-center justify-center shrink-0 shadow-md">
                   <Phone className="w-6 h-6" />
@@ -92,13 +97,16 @@ export default function ContactSection() {
                       href="https://wa.me/5515981009064"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-base font-bold text-foreground hover:text-accent transition-colors"
+                      className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
                     >
-                      (15) 98100-9064 <span className="text-xs text-emerald-500 font-mono font-normal">(WhatsApp)</span>
+                      (15) 98100-9064{' '}
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-normal">
+                        (WhatsApp)
+                      </span>
                     </a>
                     <a
                       href="tel:+551535522325"
-                      className="text-sm font-semibold text-muted-foreground hover:text-accent transition-colors"
+                      className="text-sm font-semibold text-muted-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
                     >
                       (15) 3552-2325
                     </a>
@@ -107,7 +115,7 @@ export default function ContactSection() {
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-yellow-400/60 transition-all">
+            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center shrink-0 shadow-md">
                   <Mail className="w-6 h-6" />
@@ -117,16 +125,16 @@ export default function ContactSection() {
                     {t.contact.info.email}
                   </h4>
                   <a
-                    href="mailto:engenharia@dbti.com.br"
-                    className="text-base font-bold text-foreground hover:text-accent transition-colors"
+                    href="mailto:engenharia@rtctech.com"
+                    className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
                   >
-                    engenharia@dbti.com.br
+                    engenharia@rtctech.com
                   </a>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-yellow-400/60 transition-all">
+            <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-yellow-500 text-black font-black flex items-center justify-center shrink-0 shadow-md">
                   <MapPin className="w-6 h-6" />
@@ -147,27 +155,33 @@ export default function ContactSection() {
           <div className="lg:col-span-2 rounded-3xl border-2 border-border bg-card/80 backdrop-blur-md p-8 shadow-2xl">
             <h3 className="text-2xl font-extrabold text-foreground mb-2">
               {t.contact.form.title}{' '}
-              <span className="text-accent">{t.contact.form.titleHighlight}</span>
+              <span className="text-amber-600 dark:text-yellow-400">{t.contact.form.titleHighlight}</span>
             </h3>
             <p className="text-sm text-muted-foreground mb-6">
               {t.contact.form.subtitle}
             </p>
 
             {isSubmitted ? (
-              <div className="p-6 rounded-2xl bg-yellow-400/10 border-2 border-yellow-400 text-foreground flex items-start gap-4 animate-fade-in-up">
-                <CheckCircle2 className="w-6 h-6 text-yellow-500 shrink-0 mt-0.5" />
+              <div className="p-6 rounded-2xl bg-amber-500/10 dark:bg-yellow-400/10 border-2 border-amber-500 dark:border-yellow-400 text-foreground flex items-start gap-4 animate-fade-in-up">
+                <CheckCircle2 className="w-6 h-6 text-amber-600 dark:text-yellow-400 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-extrabold text-lg mb-1">
                     {t.contact.form.success}
                   </h4>
+                  {ticketId && (
+                    <p className="text-xs font-mono text-muted-foreground mt-1">
+                      {t.contact.form.ticketLabel}: <strong className="text-foreground">{ticketId}</strong>
+                    </p>
+                  )}
                   <Button
                     onClick={() => {
-                      setLocalSuccess(false);
+                      setIsSubmitted(false);
+                      setTicketId(null);
                     }}
                     variant="outline"
-                    className="mt-4 border-yellow-400 text-foreground hover:bg-yellow-400 hover:text-black font-bold"
+                    className="mt-4 border-amber-500 dark:border-yellow-400 text-foreground hover:bg-yellow-400 hover:text-black font-bold"
                   >
-                    Enviar outra mensagem
+                    {t.contact.form.sendAnother}
                   </Button>
                 </div>
               </div>
@@ -188,7 +202,6 @@ export default function ContactSection() {
                       placeholder={t.contact.form.namePlaceholder}
                       className="bg-background border-2 border-border focus:border-yellow-400"
                     />
-                    <ValidationError prefix="Name" field="name" errors={formspreeState.errors} />
                   </div>
 
                   <div className="space-y-2">
@@ -205,7 +218,6 @@ export default function ContactSection() {
                       placeholder={t.contact.form.emailPlaceholder}
                       className="bg-background border-2 border-border focus:border-yellow-400"
                     />
-                    <ValidationError prefix="Email" field="email" errors={formspreeState.errors} />
                   </div>
                 </div>
 
@@ -223,7 +235,6 @@ export default function ContactSection() {
                     placeholder={t.contact.form.subjectPlaceholder}
                     className="bg-background border-2 border-border focus:border-yellow-400"
                   />
-                  <ValidationError prefix="Subject" field="subject" errors={formspreeState.errors} />
                 </div>
 
                 <div className="space-y-2">
@@ -240,20 +251,19 @@ export default function ContactSection() {
                     placeholder={t.contact.form.messagePlaceholder}
                     className="bg-background border-2 border-border focus:border-yellow-400"
                   />
-                  <ValidationError prefix="Message" field="message" errors={formspreeState.errors} />
                 </div>
 
-                {localError && (
-                  <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4" />
-                    <span>{t.contact.form.error}</span>
+                {errorMsg && (
+                  <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{errorMsg}</span>
                   </div>
                 )}
 
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-accent text-accent-foreground hover:bg-accent/90 font-black text-lg py-4 rounded-xl shadow-xl transition-all duration-300 flex items-center justify-center gap-2"
+                  className="w-full bg-yellow-400 text-black hover:bg-yellow-300 font-black text-lg py-4 rounded-xl shadow-xl transition-all duration-300 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <span>{t.contact.form.submitting}</span>

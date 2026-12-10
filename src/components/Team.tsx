@@ -1,95 +1,29 @@
-
 import React from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/components/LanguageContext";
-import { useTheme } from "@/components/ThemeContext";
 
 export default function Team() {
   const { t } = useLanguage();
-  const { theme } = useTheme();
-
-  // Especialidades da equipe
-  const members = [
-    {
-      role: "Engenheiro Automação",
-      area: "Automação Industrial | CLPs | SCADA | Indústria 4.0",
-      description:
-        "Atuação em soluções de automação industrial, desenvolvimento e integração de sistemas de controle, programação de CLPs, supervisórios SCADA e redes industriais. Foco em otimização de processos, eficiência operacional e integração de tecnologias para ambientes industriais inteligentes.",
-    },
-    {
-      role: "Engenheiro Computação",
-      area: "Engenharia | Inovação Tecnológica | BI",
-      description:
-        "Especialista em soluções tecnológicas para engenharia de computação, IoT e sistemas embarcados, com sólida experiência em integração de sistemas, engenharia de computação e análise de dados aplicada ao setor financeiro. Combinando expertise técnica e visão estratégica, atua na interseção entre tecnologia e finanças, entregando projetos com eficiência e inovação.",
-    },
-    {
-      role: "Engenheiro Elétrico",
-      area: "Engenharia Elétrica | Sistemas Elétricos | Automação",
-      description:
-        "Atuação em projetos de engenharia elétrica, desenvolvimento e integração de sistemas elétricos, instalações, comandos e painéis de controle. Foco em segurança, confiabilidade, eficiência energética e soluções tecnológicas aplicadas a ambientes industriais e corporativos.",
-    },
-    {
-      role: "Analista Infraestrutura",
-      area: "TI | Infraestrutura | Cloud | Cibersegurança",
-      description:
-        "Atuação em tecnologia da informação e infraestrutura de TI, administração de servidores, redes, ambientes em nuvem, bancos de dados e segurança da informação. Foco em disponibilidade, desempenho, continuidade operacional e proteção dos ambientes tecnológicos.",
-    },
-  ];
-
-  // Paletas de cores por tema
-  const colorsByTheme: Record<string, {
-    primary: string;
-    bgSection: string;
-    bgCard: string;
-    borderCard: string;
-    textMain: string;
-    textSecondary: string;
-    accentText: string;
-    glow: string;
-  }> = {
-    light: {
-      primary: "#FACC15",
-      bgSection: "bg-white",
-      bgCard: "#F3F4F6",
-      borderCard: "#E5E7EB",
-      textMain: "#000000",
-      textSecondary: "#374151",
-      accentText: "#EAB308",
-      glow: "bg-yellow-400/10 blur-3xl",
-    },
-    dark: {
-      primary: "#FACC15",
-      bgSection: "bg-black",
-      bgCard: "#18181B",
-      borderCard: "#27272A",
-      textMain: "#FFFFFF",
-      textSecondary: "#D1D5DB",
-      accentText: "#FDE047",
-      glow: "bg-yellow-500/10 blur-3xl",
-    },
-  };
-
-  const colors = colorsByTheme[theme] || colorsByTheme.light;
 
   return (
     <section
       id="equipe"
-      className={`py-24 relative overflow-hidden transition-colors duration-500 ${colors.bgSection}`}
+      className="py-24 relative overflow-hidden transition-colors duration-500 bg-white dark:bg-black"
     >
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-10 pointer-events-none">
         <div
           className="absolute inset-0"
           style={{
-            backgroundImage: `linear-gradient(45deg, transparent 48%, ${colors.primary} 49%, ${colors.primary} 51%, transparent 52%)`,
+            backgroundImage:
+              "linear-gradient(45deg, transparent 48%, #FACC15 49%, #FACC15 51%, transparent 52%)",
             backgroundSize: "20px 20px",
           }}
         />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-
         {/* Cabeçalho */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -99,52 +33,35 @@ export default function Team() {
           className="text-center mb-16"
         >
           <div className="inline-block mb-4">
-            <div
-              className="px-6 py-2 border-2 rounded-full bg-opacity-20"
-              style={{
-                backgroundColor: `${colors.primary}33`,
-                borderColor: colors.primary,
-              }}
-            >
-              <span
-                className="font-bold text-sm tracking-wider"
-                style={{ color: colors.primary }}
-              >
+            <div className="px-6 py-2 border-2 rounded-full bg-amber-500/15 border-amber-500 dark:bg-yellow-400/20 dark:border-yellow-400">
+              <span className="font-bold text-sm tracking-wider uppercase text-amber-800 dark:text-yellow-400">
                 {t.team.badge}
               </span>
             </div>
           </div>
 
           <h2 className="text-4xl md:text-6xl font-bold mb-6">
-            <span style={{ color: colors.textMain }}>
-              {t.team.title}{" "}
-            </span>
-            <span style={{ color: colors.primary }}>
-              {t.team.titleHighlight}
-            </span>
+            <span className="text-gray-900 dark:text-white">{t.team.title} </span>
+            <span className="text-amber-600 dark:text-yellow-400">{t.team.titleHighlight}</span>
           </h2>
 
           <div
-            className="h-1 w-48 mx-auto mb-6"
+            className="h-1 w-48 mx-auto mb-6 rounded-full"
             style={{
-              background: `linear-gradient(to right, transparent, ${colors.primary}, transparent)`,
+              background: "linear-gradient(to right, transparent, #F59E0B, transparent)",
             }}
           />
 
-          <p
-            className="text-xl max-w-4xl mx-auto leading-relaxed"
-            style={{ color: colors.textSecondary }}
-          >
+          <p className="text-xl max-w-4xl mx-auto leading-relaxed text-gray-700 dark:text-gray-300">
             {t.team.description}
           </p>
         </motion.div>
 
         {/* Cards da equipe */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-
-          {members.map((member, index) => (
+          {t.team.members.map((member, index) => (
             <motion.div
-              key={member.role}
+              key={index}
               initial={{
                 opacity: 0,
                 x: index % 2 === 0 ? -30 : 30,
@@ -155,83 +72,51 @@ export default function Team() {
               }}
               transition={{
                 duration: 0.8,
-                delay: index * 0.2,
+                delay: index * 0.15,
               }}
               viewport={{ once: true }}
               className="h-full"
             >
-              <Card
-                className="h-full transition-all duration-300 group border-2 hover:scale-[1.01]"
-                style={{
-                  backgroundColor: colors.bgCard,
-                  borderColor: colors.borderCard,
-                }}
-              >
+              <Card className="h-full transition-all duration-300 group border-2 hover:scale-[1.01] bg-gray-50 dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 hover:border-amber-500/50 dark:hover:border-yellow-400/50">
                 <CardContent className="p-8 md:p-10">
-
                   {/* Cabeçalho do card */}
                   <div className="flex items-start gap-6 mb-8">
-
                     {/* Elemento visual amarelo */}
                     <div className="relative flex-shrink-0">
                       <div
-                        className="w-20 h-20 md:w-24 md:h-24 rounded-2xl flex items-center justify-center relative z-10"
+                        className="w-20 h-20 md:w-24 md:h-24 rounded-2xl flex items-center justify-center relative z-10 bg-yellow-400"
                         style={{
-                          backgroundColor: colors.primary,
-                          boxShadow: `0 0 25px ${colors.primary}55`,
+                          boxShadow: "0 0 25px rgba(250, 204, 21, 0.35)",
                         }}
                       >
-                        <div
-                          className="w-10 h-10 rounded-full border-[5px]"
-                          style={{
-                            borderColor: "#000000",
-                          }}
-                        />
+                        <div className="w-10 h-10 rounded-full border-[5px] border-black" />
                       </div>
 
-                      <div
-                        className={`absolute inset-0 rounded-2xl ${colors.glow} scale-95`}
-                      />
+                      <div className="absolute inset-0 rounded-2xl bg-yellow-400/15 blur-3xl scale-95" />
                     </div>
 
                     {/* Cargo e especialidade */}
                     <div className="flex-1 min-w-0">
-                      <h3
-                        className="text-2xl md:text-3xl font-bold mb-3"
-                        style={{ color: colors.textMain }}
-                      >
+                      <h3 className="text-2xl md:text-3xl font-bold mb-3 text-gray-900 dark:text-white">
                         {member.role}
                       </h3>
 
-                      <p
-                        className="font-semibold text-sm md:text-base leading-relaxed mb-4"
-                        style={{ color: colors.primary }}
-                      >
+                      <p className="font-semibold text-sm md:text-base leading-relaxed mb-4 text-amber-700 dark:text-yellow-400">
                         {member.area}
                       </p>
 
-                      <div
-                        className="h-1 w-16"
-                        style={{
-                          backgroundColor: colors.primary,
-                        }}
-                      />
+                      <div className="h-1 w-16 bg-amber-500 dark:bg-yellow-400 rounded-full" />
                     </div>
                   </div>
 
                   {/* Descrição profissional */}
-                  <p
-                    className="leading-relaxed text-base md:text-lg"
-                    style={{ color: colors.textSecondary }}
-                  >
+                  <p className="leading-relaxed text-base md:text-lg text-gray-700 dark:text-gray-300">
                     {member.description}
                   </p>
-
                 </CardContent>
               </Card>
             </motion.div>
           ))}
-
         </div>
       </div>
     </section>

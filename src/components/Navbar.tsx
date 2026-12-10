@@ -55,7 +55,7 @@ export default function Navbar() {
       mobileBg: "bg-background border border-border",
       text: "text-foreground font-semibold",
       textSecondary: "text-muted-foreground",
-      linkHover: "hover:text-accent hover:scale-105",
+      linkHover: "hover:text-amber-600 dark:hover:text-yellow-400 hover:scale-105",
       buttonHover: "hover:bg-accent/90",
       themeButton: "bg-background border border-border hover:bg-accent hover:text-accent-foreground",
       ctaButton: "bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg",

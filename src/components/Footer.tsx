@@ -50,17 +50,17 @@ export default function Footer() {
 
             <div className="flex items-center gap-3 pt-2">
               <a
-                href="https://linkedin.com"
+                href="https://www.linkedin.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/30 text-accent hover:bg-accent hover:text-accent-foreground flex items-center justify-center transition-all duration-300"
+                className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:bg-yellow-400/10 dark:border-yellow-400/30 dark:text-yellow-400 hover:bg-yellow-400 hover:text-black flex items-center justify-center transition-all duration-300"
                 title="LinkedIn rtcTECH"
               >
                 <Linkedin className="w-5 h-5" />
               </a>
               <a
-                href="mailto:engenharia@dbti.com.br"
-                className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/30 text-accent hover:bg-accent hover:text-accent-foreground flex items-center justify-center transition-all duration-300"
+                href="mailto:engenharia@rtctech.com"
+                className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:bg-yellow-400/10 dark:border-yellow-400/30 dark:text-yellow-400 hover:bg-yellow-400 hover:text-black flex items-center justify-center transition-all duration-300"
                 title="E-mail rtcTECH"
               >
                 <Mail className="w-5 h-5" />
@@ -131,24 +131,24 @@ export default function Footer() {
             </h4>
             <ul className="space-y-3 text-sm text-muted-foreground">
               <li className="flex items-start gap-3">
-                <MapPin className="w-4 h-4 text-yellow-500 shrink-0 mt-1" />
+                <MapPin className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0 mt-1" />
                 <span>Apiaí - SP, Brasil</span>
               </li>
               <li className="flex items-start gap-3">
-                <Phone className="w-4 h-4 text-yellow-500 shrink-0 mt-1" />
+                <Phone className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0 mt-1" />
                 <div className="flex flex-col gap-0.5">
-                  <a href="https://wa.me/5515981009064" target="_blank" rel="noopener noreferrer" className="hover:text-accent transition-colors font-medium">
-                    (15) 98100-9064 <span className="text-emerald-500 text-xs">(WhatsApp)</span>
+                  <a href="https://wa.me/5515981009064" target="_blank" rel="noopener noreferrer" className="hover:text-amber-600 dark:hover:text-yellow-400 transition-colors font-medium">
+                    (15) 98100-9064 <span className="text-emerald-600 dark:text-emerald-400 text-xs">(WhatsApp)</span>
                   </a>
-                  <a href="tel:+551535522325" className="hover:text-accent transition-colors text-xs text-muted-foreground">
+                  <a href="tel:+551535522325" className="hover:text-amber-600 dark:hover:text-yellow-400 transition-colors text-xs text-muted-foreground">
                     (15) 3552-2325
                   </a>
                 </div>
               </li>
               <li className="flex items-center gap-3">
-                <Mail className="w-4 h-4 text-yellow-500 shrink-0" />
-                <a href="mailto:engenharia@dbti.com.br" className="hover:text-accent transition-colors">
-                  engenharia@dbti.com.br
+                <Mail className="w-4 h-4 text-amber-600 dark:text-yellow-400 shrink-0" />
+                <a href="mailto:engenharia@rtctech.com" className="hover:text-amber-600 dark:hover:text-yellow-400 transition-colors">
+                  engenharia@rtctech.com
                 </a>
               </li>
             </ul>
@@ -162,9 +162,9 @@ export default function Footer() {
           <button
             type="button"
             onClick={scrollToTop}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-accent/10 border border-accent/30 text-accent hover:bg-accent hover:text-accent-foreground font-bold transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:bg-yellow-400/10 dark:border-yellow-400/30 dark:text-yellow-400 hover:bg-yellow-400 hover:text-black font-bold transition-all cursor-pointer"
           >
-            <span>Voltar ao topo</span>
+            <span>{t.footer.backToTop}</span>
             <ArrowUp className="w-4 h-4" />
           </button>
         </div>

@@ -1,10 +1,10 @@
-# dbti — TI & Automação
+# rtcTECH — TI & Automação
 
-Site oficial e plataforma web da **dbti TI e Automação**, especializada em soluções tecnológicas integradas para a indústria, empresas e sistemas computacionais.
+Site oficial e plataforma web da **rtcTECH TI e Automação**, especializada em soluções tecnológicas integradas para a indústria, empresas e sistemas computacionais.
 
-> 🔗 **Acesse o site online:** [www.dbti.com.br](https://www.dbti.com.br)
+> 🔗 **Acesse o site online:** [www.rtctech.com](https://www.rtctech.com)
 
-[![Website](https://img.shields.io/badge/Website-Online-brightgreen?style=flat-square&logo=github)](https://www.dbti.com.br)
+[![Website](https://img.shields.io/badge/Website-Online-brightgreen?style=flat-square&logo=github)](https://www.rtctech.com)
 [![Vite](https://img.shields.io/badge/Vite-5.0-blueviolet?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -131,10 +131,10 @@ Para realizar o deploy estático no **GitHub Pages**:
 
 * 📱 **WhatsApp:** [(15) 98100-9064](https://wa.me/5515981009064)
 * 📞 **Telefone:** (15) 3552-2325
-* ✉️ **E-mail:** [engenharia@dbti.com.br](mailto:engenharia@dbti.com.br)
+* ✉️ **E-mail:** [engenharia@rtctech.com](mailto:engenharia@rtctech.com)
 * 📍 **Endereço:** Apiaí - SP, Brasil
-* 🌐 **Website:** [www.dbti.com.br](https://www.dbti.com.br)
+* 🌐 **Website:** [www.rtctech.com](https://www.rtctech.com)
 
 ---
 
-*© 2026 dbti TI e Automação. Todos os direitos reservados.*
+*© 2026 rtcTECH TI e Automação. Todos os direitos reservados.*

@@ -214,13 +214,13 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
 
   // Contact Form Endpoint
   app.post("/api/contact", (req, res) => {
-    const { name, email, company, service, budget, message } = req.body;
+    const { name, email, company, service, subject, budget, message } = req.body;
 
     if (!name || !email || !message) {
       return res.status(400).json({ error: "Name, email, and message are required fields." });
     }
 
-    const ticketId = `DBT-INQ-${Math.floor(100000 + Math.random() * 900000)}`;
+    const ticketId = `RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`;
 
     res.json({
       success: true,
@@ -230,7 +230,7 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
         name,
         email,
         company: company || "N/A",
-        serviceRequested: service || "General Consultation",
+        serviceRequested: subject || service || "General Consultation",
         receivedAt: new Date().toISOString(),
       },
     });
@@ -294,7 +294,7 @@ Você é capacitado para auxiliar os usuários com orientações técnicas e dia
 Sempre que o usuário demonstrar interesse em contratar um serviço, solicitar orçamento ou agendar uma reunião técnica, forneça os canais oficiais:
 • 📱 **WhatsApp Oficial:** (15) 98100-9064
 • 📞 **Telefone:** (15) 3552-2325
-• ✉️ **E-mail:** engenharia@dbti.com.br
+• ✉️ **E-mail:** engenharia@rtctech.com
 • 📍 **Endereço:** Apiaí - SP, Brasil
 • 👥 **Equipe de Engenharia:** Eng. Rodrigo Carvalho e Eng. Rui Tobias Carvalho.
 
@@ -357,9 +357,9 @@ Sempre que o usuário demonstrar interesse em contratar um serviço, solicitar o
       } else if (lowerMsg.includes("banco de dados") || lowerMsg.includes("sql") || lowerMsg.includes("software") || lowerMsg.includes("sistema") || lowerMsg.includes("desenvolvimento") || lowerMsg.includes("programação")) {
         reply = `💻 **Desenvolvimento de Software & Banco de Dados**\n\nTrabalhamos com arquitetura moderna e escalável:\n- **Linguagens:** C#, .NET, Python, C/C++, Java, Delphi e TypeScript\n- **Bancos de Dados:** PostgreSQL, SQL Server, Firebird, MySQL e MongoDB\n- **Integração:** APIs REST/GraphQL e sincronização em tempo real\n\nPrecisa desenvolver um sistema sob medida ou otimizar seu banco de dados atual?`;
       } else if (lowerMsg.includes("orçamento") || lowerMsg.includes("quote") || lowerMsg.includes("preço") || lowerMsg.includes("valor") || lowerMsg.includes("custo")) {
-        reply = `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode usar nossa calculadora de orçamento na página ou falar diretamente com nossos engenheiros pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@dbti.com.br**!`;
+        reply = `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode usar nossa calculadora de orçamento na página ou falar diretamente com nossos engenheiros pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@rtctech.com**!`;
       } else if (lowerMsg.includes("contato") || lowerMsg.includes("whatsapp") || lowerMsg.includes("telefone") || lowerMsg.includes("email") || lowerMsg.includes("falar")) {
-        reply = `Você pode falar conosco através dos canais diretos:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@dbti.com.br\n📍 **Endereço:** Apiaí - SP, Brasil\n\nNossa equipe técnica atende de segunda a sexta, das 08h às 18h!`;
+        reply = `Você pode falar conosco através dos canais diretos:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@rtctech.com\n📍 **Endereço:** Apiaí - SP, Brasil\n\nNossa equipe técnica atende de segunda a sexta, das 08h às 18h!`;
       } else if (lowerMsg.includes("clp") || lowerMsg.includes("plc") || lowerMsg.includes("scada") || lowerMsg.includes("ihm") || lowerMsg.includes("automação")) {
         reply = `A rtcTECH é especialista em **Automação Industrial & Indústria 5.0**! 🤖\n\nOferecemos:\n- Programação e integração de CLPs (Siemens, Rockwell, Schneider, Delta)\n- Desenvolvimento de sistemas SCADA e telas IHMs\n- Integração de sensores, atuadores e redes industriais (Modbus, Profinet, MQTT)\n- Células com robôs e cobots para otimização da produção\n\nQuer agendar uma avaliação técnica para sua fábrica?`;
       } else if (lowerMsg.includes("chatbot") || lowerMsg.includes("ia") || lowerMsg.includes("inteligência artificial") || lowerMsg.includes("atendimento")) {

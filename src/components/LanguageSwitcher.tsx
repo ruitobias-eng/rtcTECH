@@ -20,7 +20,7 @@ export default function LanguageSwitcher() {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-background border border-border hover:border-yellow-400 transition-all duration-300 text-foreground text-xs font-bold shadow-sm"
       >
-        <Globe className="w-3.5 h-3.5 text-yellow-400" />
+        <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-yellow-400" />
         <span>{languages.find(l => l.code === language)?.label}</span>
       </button>
 

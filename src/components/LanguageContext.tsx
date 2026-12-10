@@ -43,6 +43,7 @@ export const translations = {
     },
     services: {
       badge: 'SERVIÇOS ESPECIALIZADOS',
+      pillarLabel: 'Pilar',
       title: 'Soluções Completas em',
       titleHighlight: 'Automação',
       description: 'Oferecemos uma gama abrangente de serviços especializados em engenharia de automação, projetados para atender às necessidades específicas do seu negócio.',
@@ -86,14 +87,28 @@ export const translations = {
       description: 'Somos engenheiros apaixonados por tecnologia e inovação. Atuamos com desenvolvimento de sistemas, automação industrial, inteligência artificial e consultoria em TI. Com experiência em projetos públicos e privados, buscamos transformar processos através de soluções eficientes e inteligentes.',
       members: [
         {
-          name: 'Rodrigo Carvalho',
-          role: 'Engenharia | Inovação Tecnológica | BI',
-          description: 'Especialista em soluções tecnológicas para engenharia de computação, IoT e sistemas embarcados, com sólida experiência em integração de sistemas, engenharia de computação e análise de dados aplicada ao setor financeiro. Combinando expertise técnica e visão estratégica, atua na interseção entre tecnologia e finanças, entregando projetos com eficiência e inovação.'
+          role: 'Engenheiro de Automação',
+          area: 'Automação Industrial | CLPs | SCADA | Indústria 4.0',
+          description:
+            'Atuação em soluções de automação industrial, desenvolvimento e integração de sistemas de controle, programação de CLPs, supervisórios SCADA e redes industriais. Foco em otimização de processos, eficiência operacional e integração de tecnologias para ambientes industriais inteligentes.'
         },
         {
-          name: 'Rui Tobias Carvalho',
-          role: 'Engenharia de Computação | Ciência de Dados | Indústria 4.0',
-          description: 'Expertise Multidisciplinar: Automação Industrial (CLPs, SCADA, Redes Industriais), Engenharia de Software (Java, .NET, Python, Delphi, Bancos de Dados), TI & Infraestrutura (Servidores, Cloud, Cibersegurança), Data Science (Análise de Dados, Machine Learning, IoT), Docência Técnica (Formação de profissionais em tecnologia).'
+          role: 'Engenheiro de Computação',
+          area: 'Engenharia | Inovação Tecnológica | BI',
+          description:
+            'Especialista em soluções tecnológicas para engenharia de computação, IoT e sistemas embarcados, com sólida experiência em integração de sistemas e análise de dados aplicada ao setor financeiro. Combinando expertise técnica e visão estratégica, atua na interseção entre tecnologia e negócios.'
+        },
+        {
+          role: 'Engenheiro Elétrico',
+          area: 'Engenharia Elétrica | Sistemas Elétricos | Automação',
+          description:
+            'Atuação em projetos de engenharia elétrica, desenvolvimento e integração de sistemas elétricos, instalações, comandos e painéis de controle. Foco em segurança, confiabilidade, eficiência energética e soluções tecnológicas aplicadas a ambientes industriais e corporativos.'
+        },
+        {
+          role: 'Analista de Infraestrutura',
+          area: 'TI | Infraestrutura | Cloud | Cibersegurança',
+          description:
+            'Atuação em tecnologia da informação e infraestrutura de TI, administração de servidores, redes, ambientes em nuvem, bancos de dados e segurança da informação. Foco em disponibilidade, desempenho, continuidade operacional e proteção dos ambientes tecnológicos.'
         }
       ]
     },
@@ -102,6 +117,7 @@ export const translations = {
       title: 'Casos de',
       titleHighlight: 'Sucesso',
       description: 'Conheça alguns dos nossos projetos mais recentes e veja como transformamos desafios em resultados tangíveis.',
+      resultLabel: 'Resultado:',
       items: [
         {
           title: 'Automação de Linha de Produção',
@@ -148,6 +164,8 @@ export const translations = {
         submit: 'Enviar Mensagem',
         submitting: 'Enviando...',
         success: 'Mensagem enviada com sucesso! Entraremos em contato em breve.',
+        sendAnother: 'Enviar outra mensagem',
+        ticketLabel: 'Protocolo',
         error: 'Erro ao enviar mensagem. Por favor, tente novamente.'
       }
     },
@@ -164,6 +182,7 @@ export const translations = {
       company: 'Empresa',
       companyList: ['Equipe', 'Contato'],
       contactTitle: 'Contato',
+      backToTop: 'Voltar ao topo',
       rights: '© 2026 rtcTECH TI e Automação. Todos os direitos reservados.'
     }
   },
@@ -207,6 +226,7 @@ export const translations = {
     },
     services: {
       badge: 'SPECIALIZED SERVICES',
+      pillarLabel: 'Pillar',
       title: 'Complete Solutions in',
       titleHighlight: 'Automation',
       description: 'We offer a comprehensive range of specialized automation engineering services, designed to meet your business specific needs.',
@@ -250,14 +270,28 @@ export const translations = {
       description: 'We are engineers passionate about technology and innovation. We work with systems development, industrial automation, artificial intelligence and IT consulting. With experience in public and private projects, we seek to transform processes through efficient and intelligent solutions.',
       members: [
         {
-          name: 'Rodrigo Carvalho',
-          role: 'Engineering | Technology Innovation | BI',
-          description: 'Specialist in technological solutions for computer engineering, IoT and embedded systems, with solid experience in systems integration, computer engineering and data analysis applied to the financial sector. Combining technical expertise and strategic vision, he works at the intersection between technology and finance, delivering projects with efficiency and innovation.'
+          role: 'Automation Engineer',
+          area: 'Industrial Automation | PLCs | SCADA | Industry 4.0',
+          description:
+            'Focused on industrial automation solutions, development and integration of control systems, PLC programming, SCADA supervisory platforms, and industrial networks to optimize operational efficiency in smart manufacturing.'
         },
         {
-          name: 'Rui Tobias Carvalho',
-          role: 'Computer Engineering | Data Science | Industry 4.0',
-          description: 'Multidisciplinary Expertise: Industrial Automation (PLCs, SCADA, Industrial Networks), Software Engineering (Java, .NET, Python, Delphi, Databases), IT & Infrastructure (Servers, Cloud, Cybersecurity), Data Science (Data Analysis, Machine Learning, IoT), Technical Teaching (Training technology professionals).'
+          role: 'Computer Engineer',
+          area: 'Engineering | Technological Innovation | BI',
+          description:
+            'Specialist in computer engineering, IoT, and embedded systems, with extensive experience in systems integration and data analytics applied to enterprise and financial operations, delivering scalable and innovative solutions.'
+        },
+        {
+          role: 'Electrical Engineer',
+          area: 'Electrical Engineering | Power Systems | Automation',
+          description:
+            'Focused on electrical engineering design, integration of power and control systems, industrial installations, and control panels with emphasis on safety, reliability, and energy efficiency.'
+        },
+        {
+          role: 'Infrastructure Analyst',
+          area: 'IT | Infrastructure | Cloud | Cybersecurity',
+          description:
+            'Focused on IT infrastructure, server administration, enterprise networking, multi-cloud environments, databases, and information security, ensuring high availability, performance, and business continuity.'
         }
       ]
     },
@@ -266,6 +300,7 @@ export const translations = {
       title: 'Success',
       titleHighlight: 'Stories',
       description: 'Discover some of our most recent projects and see how we transform challenges into tangible results.',
+      resultLabel: 'Result:',
       items: [
         {
           title: 'Production Line Automation',
@@ -312,6 +347,8 @@ export const translations = {
         submit: 'Send Message',
         submitting: 'Sending...',
         success: 'Message sent successfully! We will contact you soon.',
+        sendAnother: 'Send another message',
+        ticketLabel: 'Ticket',
         error: 'Error sending message. Please try again.'
       }
     },
@@ -328,6 +365,7 @@ export const translations = {
       company: 'Company',
       companyList: ['Team', 'Contact'],
       contactTitle: 'Contact',
+      backToTop: 'Back to top',
       rights: '© 2026 rtcTECH TI e Automação. All rights reserved.'
     }
   },
@@ -370,7 +408,8 @@ export const translations = {
       footerNote: '"La Industria 5.0 utiliza la tecnología para potenciar la creatividad humana, no para reemplazarla."'
     },
     services: {
-      badge: 'SERVIÇOS ESPECIALIZADOS',
+      badge: 'SERVICIOS ESPECIALIZADOS',
+      pillarLabel: 'Pilar',
       title: 'Soluciones Completas en',
       titleHighlight: 'Automatización',
       description: 'Ofrecemos una amplia gama de servicios especializados en ingeniería de automatización, diseñados para satisfacer las necesidades específicas de su negocio.',
@@ -414,14 +453,28 @@ export const translations = {
       description: 'Somos ingenieros apasionados por la tecnología e innovación. Trabajamos con desarrollo de sistemas, automatización industrial, inteligencia artificial y consultoría en TI. Con experiencia en proyectos públicos y privados, buscamos transformar procesos a través de soluciones eficientes e inteligentes.',
       members: [
         {
-          name: 'Rodrigo Carvalho',
-          role: 'Ingeniería | Innovación Tecnológica | BI',
-          description: 'Especialista en soluciones tecnológicas para ingeniería informática, IoT y sistemas embebidos, con sólida experiencia en integración de sistemas, ingeniería informática y análisis de datos aplicado al sector financiero. Combinando experiencia técnica y visión estratégica, actúa en la intersección entre tecnología y finanzas, entregando proyectos con eficiencia e innovación.'
+          role: 'Ingeniero de Automatización',
+          area: 'Automatización Industrial | PLCs | SCADA | Industria 4.0',
+          description:
+            'Especializado en soluciones de automatización industrial, desarrollo e integración de sistemas de control, programación de PLCs, plataformas SCADA y redes industriales, enfocado en la eficiencia operativa y entornos inteligentes.'
         },
         {
-          name: 'Rui Tobias Carvalho',
-          role: 'Ingeniería Informática | Ciencia de Datos | Industria 4.0',
-          description: 'Experiencia Multidisciplinaria: Automatización Industrial (PLCs, SCADA, Redes Industriales), Ingeniería de Software (Java, .NET, Python, Delphi, Bases de Datos), TI e Infraestructura (Servidores, Cloud, Ciberseguridad), Data Science (Análisis de Datos, Machine Learning, IoT), Docencia Técnica (Formación de profesionales en tecnología).'
+          role: 'Ingeniero Informático',
+          area: 'Ingeniería | Innovación Tecnológica | BI',
+          description:
+            'Especialista en soluciones tecnológicas para ingeniería informática, IoT y sistemas embebidos, con sólida experiencia en integración de sistemas y análisis de datos aplicado al sector financiero y empresarial.'
+        },
+        {
+          role: 'Ingeniero Eléctrico',
+          area: 'Ingeniería Eléctrica | Sistemas Eléctricos | Automatización',
+          description:
+            'Enfocado en proyectos de ingeniería eléctrica, desarrollo e integración de sistemas eléctricos, instalaciones, comandos y tableros de control, priorizando seguridad, confiabilidad y eficiencia energética.'
+        },
+        {
+          role: 'Analista de Infraestructura',
+          area: 'TI | Infraestructura | Cloud | Ciberseguridad',
+          description:
+            'Especializado en tecnología de la información e infraestructura TI, administración de servidores, redes, entornos en la nube, bases de datos y seguridad informática para garantizar alta disponibilidad y continuidad operativa.'
         }
       ]
     },
@@ -429,24 +482,25 @@ export const translations = {
       badge: 'PROYECTOS REALIZADOS',
       title: 'Casos de',
       titleHighlight: 'Éxito',
-      description: 'Conozca algunos de nuestros proyectos más recientes y vea cómo transformamos desafíos en resultados tangíveis.',
+      description: 'Conozca algunos de nuestros proyectos más recientes y vea cómo transformamos desafíos en resultados tangibles.',
+      resultLabel: 'Resultado:',
       items: [
         {
           title: 'Automatización de Línea de Producción',
           client: 'Industria Alimenticia',
-          description: 'Implementación de sistema completo de automatización para línea de producción, resultando em 30% de aumento na capacidade produtiva.',
-          result: '+30% produtividade'
+          description: 'Implementación de un sistema completo de automatización para línea de producción, logrando un aumento del 30% en la capacidad productiva.',
+          result: '+30% productividad'
         },
         {
           title: 'Sistema de Control de Agua',
-          client: 'Estación de Tratamiento',
-          description: 'Modernização do sistema de controle com redução do 25% no consumo de energia e melhoria na qualidade da água tratada.',
-          result: '-25% energia'
+          client: 'Planta de Tratamiento',
+          description: 'Modernización del sistema de control con una reducción del 25% en el consumo energético y mejora en la calidad del agua tratada.',
+          result: '-25% energía'
         },
         {
           title: 'Automatización Predial Inteligente',
-          client: 'Edifício Comercial',
-          description: 'Sistema BMS integrado para controle de iluminação, climatização e segurança, com economia de 40% no consumo energético.',
+          client: 'Edificio Comercial',
+          description: 'Sistema BMS integrado para el control de iluminación, climatización y seguridad, con un ahorro del 40% en el consumo energético.',
           result: '-40% consumo'
         }
       ]
@@ -476,7 +530,9 @@ export const translations = {
         submit: 'Enviar Mensaje',
         submitting: 'Enviando...',
         success: '¡Mensaje enviado con éxito! Nos pondremos en contacto pronto.',
-        error: 'Error al enviar mensaje. Por favor, intente nuevamente.'
+        sendAnother: 'Enviar otro mensaje',
+        ticketLabel: 'Protocolo',
+        error: 'Error al enviar el mensaje. Por favor, intente nuevamente.'
       }
     },
     footer: {
@@ -486,12 +542,13 @@ export const translations = {
         'Automatización de Procesos',
         'Desarrollo de Sistemas',
         'Infraestructura de TI',
-        'Ciência de Dados e ML',
-        'Educação e Treinamento'
+        'Ciencia de Datos y ML',
+        'Educación y Entrenamiento'
       ],
       company: 'Empresa',
       companyList: ['Equipo', 'Contacto'],
       contactTitle: 'Contacto',
+      backToTop: 'Volver arriba',
       rights: '© 2026 rtcTECH TI e Automação. Todos los derechos reservados.'
     }
   }
