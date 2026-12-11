@@ -1,69 +1,73 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
 
 export type ThemeMode = "light" | "dark" | "system";
+export type ResolvedTheme = "light" | "dark";
+
+const THEME_STORAGE_KEY = "rtctech-theme";
 
 interface ThemeContextType {
   theme: ThemeMode;
+  resolvedTheme: ResolvedTheme;
   setTheme: (value: ThemeMode) => void;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+const getSystemTheme = (): ResolvedTheme => {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const getInitialTheme = (): ThemeMode => {
-    const stored = localStorage.getItem("theme") as ThemeMode | null;
+    if (typeof window === "undefined") return "system";
+    const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
     if (stored && ["light", "dark", "system"].includes(stored)) return stored;
     return "system";
   };
 
   const [theme, setThemeState] = useState<ThemeMode>(getInitialTheme);
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
 
-  const applyTheme = (themeToApply: ThemeMode) => {
+  const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme;
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemTheme(e.matches ? "dark" : "light");
+    };
+    setSystemTheme(mediaQuery.matches ? "dark" : "light");
+    mediaQuery.addEventListener("change", handleChange);
+    return () => mediaQuery.removeEventListener("change", handleChange);
+  }, []);
+
+  useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove("light", "dark");
-    root.style.transition = "background-color 0.5s, color 0.5s";
-
-    let finalTheme = themeToApply;
-    if (themeToApply === "system") {
-      finalTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-    }
-
-    root.classList.add(finalTheme);
-  };
-
-  useEffect(() => {
-    applyTheme(theme);
-
-    if (theme === "system") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => applyTheme("system");
-      mediaQuery.addEventListener("change", handler);
-      return () => mediaQuery.removeEventListener("change", handler);
-    }
-  }, [theme]);
-
-  useEffect(() => {
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setThemeState((prev) => {
-      if (prev === "light") return "dark";
-      if (prev === "dark") return "system";
-      return "light";
-    });
-  };
+    root.classList.add(resolvedTheme);
+    root.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
 
   const setCustomTheme = (value: ThemeMode) => {
-    if (["light", "dark", "system"].includes(value)) setThemeState(value);
+    if (["light", "dark", "system"].includes(value)) {
+      setThemeState(value);
+      if (value === "system") {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        localStorage.setItem(THEME_STORAGE_KEY, value);
+      }
+    }
+  };
+
+  const toggleTheme = () => {
+    const next: ResolvedTheme = resolvedTheme === "light" ? "dark" : "light";
+    setCustomTheme(next);
   };
 
   const contextValue = useMemo(
-    () => ({ theme, setTheme: setCustomTheme, toggleTheme }),
-    [theme]
+    () => ({ theme, resolvedTheme, setTheme: setCustomTheme, toggleTheme }),
+    [theme, resolvedTheme]
   );
 
   return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;

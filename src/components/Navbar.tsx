@@ -7,21 +7,15 @@ import { useTheme } from "@/components/ThemeContext";
 
 export default function Navbar() {
   const { t } = useLanguage();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
-
-    if (!theme || theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      setTheme(systemTheme);
-    }
-
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [theme, setTheme]);
+  }, []);
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
@@ -40,11 +34,11 @@ export default function Navbar() {
   ];
 
   const toggleTheme = () => {
-    setTheme(theme === "light" ? "dark" : "light");
+    setTheme(resolvedTheme === "light" ? "dark" : "light");
   };
 
   const themeIcon = () => {
-    return theme === "light" ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />;
+    return resolvedTheme === "light" ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />;
   };
 
   const getNavStyles = (scrolled: boolean) => {
@@ -107,7 +101,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                title={theme === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
+                title={resolvedTheme === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
                 className={`p-2.5 rounded-xl transition-all duration-300 ${styles.themeButton} cursor-pointer`}
               >
                 {themeIcon()}
@@ -163,7 +157,7 @@ export default function Navbar() {
                 >
                   {themeIcon()}
                   <span className="text-sm font-medium">
-                    {theme === 'light' ? 'Escuro' : 'Claro'}
+                    {resolvedTheme === 'light' ? 'Escuro' : 'Claro'}
                   </span>
                 </button>
               </div>

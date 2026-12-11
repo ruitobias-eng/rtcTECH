@@ -34,6 +34,18 @@
     <link rel="icon" href="./assets/aistudio/logo_acc5f123.jpg" />
     <link rel="apple-touch-icon" href="./assets/aistudio/logo_acc5f123.jpg" />
     <meta name="theme-color" content="#0f172a" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('rtctech-theme');
+          var isDark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(isDark ? 'dark' : 'light');
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
   <body>
