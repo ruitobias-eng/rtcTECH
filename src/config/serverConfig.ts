@@ -23,6 +23,7 @@ export interface ServerConfig {
 
 const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 const DEPRECATED_GEMINI_MODEL_RE = /^(gemini-(1(\.0|\.5)?|2\.0)(-|$)|gemini-pro(-vision)?$)/i;
+const VALID_GEMINI_MODEL_RE = /^(?:models\/)?(?:gemini-|genie-|lyria-)[A-Za-z0-9._-]{2,60}$/i;
 const FORMSPREE_ID_REGEX = /^[A-Za-z0-9_-]{4,64}$/;
 
 function isPrivateOrLoopbackHost(hostname: string): boolean {
@@ -137,16 +138,17 @@ export function loadServerConfig(env: Record<string, string | undefined> = proce
   const rawModel = (env.GEMINI_MODEL || '').trim();
   let geminiModel = DEFAULT_GEMINI_MODEL;
   if (rawModel) {
-    if (DEPRECATED_GEMINI_MODEL_RE.test(rawModel)) {
+    const normalizedModel = rawModel.replace(/^models\//i, '');
+    if (!VALID_GEMINI_MODEL_RE.test(rawModel)) {
       warnings.push(
-        `Deprecated or retired GEMINI_MODEL "${rawModel}" rejected; falling back to "${DEFAULT_GEMINI_MODEL}".`
+        `Invalid GEMINI_MODEL value rejected; falling back to "${DEFAULT_GEMINI_MODEL}".`
       );
-    } else if (!/^[A-Za-z0-9._-]{3,80}$/.test(rawModel)) {
+    } else if (DEPRECATED_GEMINI_MODEL_RE.test(normalizedModel)) {
       warnings.push(
-        `Invalid GEMINI_MODEL "${rawModel}" format; falling back to "${DEFAULT_GEMINI_MODEL}".`
+        `Deprecated or retired GEMINI_MODEL "${normalizedModel}" rejected; falling back to "${DEFAULT_GEMINI_MODEL}".`
       );
     } else {
-      geminiModel = rawModel;
+      geminiModel = normalizedModel;
     }
   }
 

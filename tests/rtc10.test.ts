@@ -87,6 +87,17 @@ test('RTC.1.4 & RTC.1.5 Server Config: model validation, deprecated model reject
 
   const appConfigSource = fs.readFileSync(path.join(process.cwd(), 'src/config/appConfig.ts'), 'utf-8');
   assert.equal(appConfigSource.includes('GEMINI_API_KEY'), false);
+
+  const tokenInModelEnv = loadServerConfig({
+    GEMINI_MODEL: 'AQ.FakeOpaqueTokenValue123456',
+  });
+  assert.equal(tokenInModelEnv.geminiModel, 'gemini-4-hydrogen');
+  assert.equal(tokenInModelEnv.warnings.join('\n').includes('AQ.FakeOpaqueTokenValue123456'), false);
+
+  const prefixedModelEnv = loadServerConfig({
+    GEMINI_MODEL: 'models/gemini-4-hydrogen',
+  });
+  assert.equal(prefixedModelEnv.geminiModel, 'gemini-4-hydrogen');
 });
 
 test('RTC.1.1 Case 1: Contato enviado com sucesso (API & Formspree mocks, real referenceId only)', async () => {

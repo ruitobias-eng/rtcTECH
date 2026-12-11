@@ -31,6 +31,9 @@ export default function VirtualAssistantChat() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(true);
+  const [serverAiAvailable, setServerAiAvailable] = useState<boolean | null>(
+    config.appMode === "static" ? false : null
+  );
   const [botMode, setBotMode] = useState<UiBotMode>(() =>
     config.appMode === "static" ? "static" : "fullstack"
   );
@@ -59,20 +62,66 @@ export default function VirtualAssistantChat() {
     }
   }, [isOpen, messages]);
 
+  // Check server AI capability once when opened in fullstack mode
+  useEffect(() => {
+    if (!isOpen || config.appMode !== "fullstack" || serverAiAvailable !== null) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+
+    fetch(`${config.apiBaseUrl}/api/health`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (!ct.includes("application/json")) return;
+        const data = (await res.json()) as {
+          capabilities?: { geminiConfigured?: boolean };
+        };
+        if (data?.capabilities?.geminiConfigured === false) {
+          setServerAiAvailable(false);
+          setBotMode("static");
+          setMessages((prev) => {
+            if (prev.length === 1 && prev[0].isSystemWelcome) {
+              return [{ ...prev[0], text: t.chat.welcomeStatic }];
+            }
+            return prev;
+          });
+        } else if (data?.capabilities?.geminiConfigured === true) {
+          setServerAiAvailable(true);
+        }
+      })
+      .catch(() => {
+        // Keep fullstack path; sendChatMessage handles runtime fallback cleanly
+      })
+      .finally(() => clearTimeout(timer));
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, config.appMode, config.apiBaseUrl, serverAiAvailable, t.chat.welcomeStatic]);
+
   // Keep welcome text synchronized when switching language before conversation starts
   useEffect(() => {
+    const useStaticWelcome = config.appMode === "static" || serverAiAvailable === false;
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].isSystemWelcome) {
         return [
           {
             ...prev[0],
-            text: config.appMode === "static" ? t.chat.welcomeStatic : t.chat.welcomeFullstack,
+            text: useStaticWelcome ? t.chat.welcomeStatic : t.chat.welcomeFullstack,
           },
         ];
       }
       return prev;
     });
-  }, [language, config.appMode, t.chat.welcomeStatic, t.chat.welcomeFullstack]);
+  }, [language, config.appMode, serverAiAvailable, t.chat.welcomeStatic, t.chat.welcomeFullstack]);
 
   // Keyboard accessibility: close on Escape
   useEffect(() => {
@@ -116,7 +165,10 @@ export default function VirtualAssistantChat() {
         text: m.text,
       }));
 
-      const result = await sendChatMessage(clampedText, historyForRequest, language, config);
+      const effectiveConfig =
+        serverAiAvailable === false ? { ...config, appMode: "static" as const } : config;
+
+      const result = await sendChatMessage(clampedText, historyForRequest, language, effectiveConfig);
 
       if (result.source === "server-ai") {
         setBotMode("fullstack");
@@ -144,14 +196,13 @@ export default function VirtualAssistantChat() {
 
   const handleClearHistory = () => {
     setFallbackNotice(null);
-    setBotMode(config.appMode === "static" ? "static" : "fullstack");
+    setBotMode(config.appMode === "static" || serverAiAvailable === false ? "static" : "fullstack");
     setMessages([
       {
         id: "welcome-reset",
         sender: "bot",
         text: t.chat.historyReset,
         time: formatNowTime(),
-        isSystemWelcome: true,
       },
     ]);
   };
