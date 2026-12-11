@@ -20,7 +20,7 @@ export default function Hero() {
   return (
     <section
       id="inicio"
-      className="relative min-h-screen pt-24 lg:pt-28 pb-12 flex items-center justify-center overflow-hidden transition-colors duration-500 bg-background"
+      className="relative pt-20 pb-16 overflow-hidden transition-colors duration-500 bg-background"
     >
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-10 pointer-events-none">
@@ -33,23 +33,32 @@ export default function Hero() {
         />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-4">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           {/* Left Column */}
           <div className="text-center lg:text-left">
-            <motion.h1
+            <motion.div
               initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              className="text-4xl md:text-6xl lg:text-7xl font-extrabold mb-3 leading-tight tracking-tight"
+              transition={{ duration: 0.8, delay: 0.15 }}
+              className="flex flex-col items-center lg:items-start mb-5"
             >
-              <span className="text-foreground">rtc</span>
-              <span className="text-amber-600 dark:text-yellow-400">TECH</span>
-              <br />
-              <span className="text-2xl md:text-4xl lg:text-5xl font-bold text-foreground mt-1 block">
-                {t.hero.engineering || "Engenharia 5.0"}
-              </span>
-            </motion.h1>
+              <h1 className="sr-only">rtcTECH - TI & Automação</h1>
+              <div className="relative">
+                <img
+                  src="./assets/aistudio/logo_ef4a1549.webp"
+                  alt="rtcTECH - TI e Automação"
+                  className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover border-2 border-amber-500 shadow-xl block dark:hidden"
+                  referrerPolicy="no-referrer"
+                />
+                <img
+                  src="./assets/aistudio/logo_acc5f123.jpg"
+                  alt="rtcTECH - TI e Automação"
+                  className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover border-2 border-yellow-400 shadow-xl hidden dark:block"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            </motion.div>
 
             <motion.div
               initial={{ y: 30, opacity: 0 }}
