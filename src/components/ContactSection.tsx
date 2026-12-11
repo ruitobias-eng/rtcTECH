@@ -1,72 +1,143 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, Mail, MapPin, Send, CheckCircle2, AlertCircle, MessageSquare } from 'lucide-react';
+import {
+  Phone,
+  Mail,
+  MapPin,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  MessageSquare,
+  RefreshCw,
+  ExternalLink,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useLanguage } from '@/components/LanguageContext';
+import { getClientConfig } from '@/config/appConfig';
+import {
+  ContactErrorCode,
+  ContactSubmitFailure,
+  ContactSubmitResult,
+  submitContactMessage,
+} from '@/services/contactService';
+
+function isContactFailure(res: ContactSubmitResult): res is ContactSubmitFailure {
+  return res.ok === false;
+}
 
 export default function ContactSection() {
   const { t } = useLanguage();
+  const config = useMemo(() => getClientConfig(), []);
 
+  const inFlightRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
 
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     subject: '',
     message: '',
+    website: '',
   });
 
+  const translateContactError = (code: ContactErrorCode, fallbackText?: string): string => {
+    const errors = t.contact.form.errors;
+    switch (code) {
+      case 'UNCONFIGURED':
+        return errors.unconfigured;
+      case 'DUPLICATE_IN_FLIGHT':
+        return errors.duplicateInFlight;
+      case 'VALIDATION_NAME':
+        return errors.validationName;
+      case 'VALIDATION_EMAIL':
+        return errors.validationEmail;
+      case 'VALIDATION_SUBJECT':
+        return errors.validationSubject;
+      case 'VALIDATION_MESSAGE':
+        return errors.validationMessage;
+      case 'HTTP_404':
+        return errors.http404;
+      case 'HTTP_500':
+        return errors.http500;
+      case 'UNEXPECTED_HTML':
+        return errors.unexpectedHtml;
+      case 'INVALID_JSON':
+        return errors.invalidJson;
+      case 'TIMEOUT':
+        return errors.timeout;
+      case 'NETWORK_ERROR':
+        return errors.networkError;
+      case 'PROVIDER_REJECTED':
+        return fallbackText || errors.providerRejected;
+      case 'HTTP_ERROR':
+      default:
+        return fallbackText || errors.httpError;
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: false }));
+    }
+    if (errorMsg) {
+      setErrorMsg(null);
+    }
+  };
+
+  const executeSubmit = async () => {
+    if (inFlightRef.current || isSubmitting) {
+      return;
+    }
+
+    inFlightRef.current = true;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    setFieldErrors({});
+
+    try {
+      const result = await submitContactMessage(formData, config, {
+        inFlight: false,
+      });
+
+      if (isContactFailure(result)) {
+        if (result.fieldErrors) {
+          const flagged: Record<string, boolean> = {};
+          for (const key of Object.keys(result.fieldErrors)) {
+            flagged[key] = true;
+          }
+          setFieldErrors(flagged);
+        }
+        setErrorMsg(translateContactError(result.code, result.serverError));
+        return;
+      }
+
+      setReferenceId(result.referenceId);
+      setIsSubmitted(true);
+      setFormData({
+        name: '',
+        email: '',
+        subject: '',
+        message: '',
+        website: '',
+      });
+    } finally {
+      inFlightRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    setErrorMsg(null);
-
-    try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        // Static hosting fallback (e.g., GitHub Pages without Express backend)
-        setTicketId(`RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`);
-        setIsSubmitted(true);
-        setFormData({ name: '', email: '', subject: '', message: '' });
-        return;
-      }
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || t.contact.form.error);
-      }
-
-      setTicketId(data.ticketId || null);
-      setIsSubmitted(true);
-      setFormData({ name: '', email: '', subject: '', message: '' });
-    } catch (err) {
-      if (err instanceof TypeError || err instanceof SyntaxError) {
-        setTicketId(`RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`);
-        setIsSubmitted(true);
-        setFormData({ name: '', email: '', subject: '', message: '' });
-      } else {
-        setErrorMsg(err instanceof Error ? err.message : t.contact.form.error);
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+    await executeSubmit();
   };
 
   return (
@@ -81,7 +152,7 @@ export default function ContactSection() {
           className="text-center mb-16"
         >
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 dark:bg-yellow-400/10 dark:border-yellow-400/30 text-amber-800 dark:text-yellow-400 font-bold text-xs uppercase tracking-widest mb-4">
-            <MessageSquare className="w-3.5 h-3.5" />
+            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.contact.badge}</span>
           </div>
 
@@ -101,29 +172,29 @@ export default function ContactSection() {
             <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-yellow-400 text-black font-black flex items-center justify-center shrink-0 shadow-md">
-                  <Phone className="w-6 h-6" />
+                  <Phone className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-wider">
                     {t.contact.info.phone}
                   </h4>
                   <div className="flex flex-col gap-0.5">
                     <a
-                      href="https://wa.me/5515981009064"
+                      href={config.channels.whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
+                      className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors break-words"
                     >
-                      (15) 98100-9064{' '}
+                      {config.channels.whatsappDisplay}{' '}
                       <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-normal">
                         (WhatsApp)
                       </span>
                     </a>
                     <a
-                      href="tel:+551535522325"
+                      href={config.channels.phoneHref}
                       className="text-sm font-semibold text-muted-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
                     >
-                      (15) 3552-2325
+                      {config.channels.phoneDisplay}
                     </a>
                   </div>
                 </div>
@@ -133,17 +204,17 @@ export default function ContactSection() {
             <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center shrink-0 shadow-md">
-                  <Mail className="w-6 h-6" />
+                  <Mail className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-wider">
                     {t.contact.info.email}
                   </h4>
                   <a
-                    href="mailto:engenharia@rtctech.com"
-                    className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors"
+                    href={config.channels.emailHref}
+                    className="text-base font-bold text-foreground hover:text-amber-600 dark:hover:text-yellow-400 transition-colors break-all"
                   >
-                    engenharia@rtctech.com
+                    {config.channels.email}
                   </a>
                 </div>
               </div>
@@ -152,9 +223,9 @@ export default function ContactSection() {
             <div className="rounded-2xl border-2 border-border bg-card/70 p-6 shadow-md hover:border-amber-500/60 dark:hover:border-yellow-400/60 transition-all">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-yellow-500 text-black font-black flex items-center justify-center shrink-0 shadow-md">
-                  <MapPin className="w-6 h-6" />
+                  <MapPin className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-wider">
                     {t.contact.info.location}
                   </h4>
@@ -167,7 +238,7 @@ export default function ContactSection() {
           </div>
 
           {/* Form Column */}
-          <div className="lg:col-span-2 rounded-3xl border-2 border-border bg-card/80 backdrop-blur-md p-8 shadow-2xl">
+          <div className="lg:col-span-2 rounded-3xl border-2 border-border bg-card/80 backdrop-blur-md p-6 sm:p-8 shadow-2xl">
             <h3 className="text-2xl font-extrabold text-foreground mb-2">
               {t.contact.form.title}{' '}
               <span className="text-amber-600 dark:text-yellow-400">{t.contact.form.titleHighlight}</span>
@@ -176,22 +247,71 @@ export default function ContactSection() {
               {t.contact.form.subtitle}
             </p>
 
-            {isSubmitted ? (
-              <div className="p-6 rounded-2xl bg-amber-500/10 dark:bg-yellow-400/10 border-2 border-amber-500 dark:border-yellow-400 text-foreground flex items-start gap-4 animate-fade-in-up">
-                <CheckCircle2 className="w-6 h-6 text-amber-600 dark:text-yellow-400 shrink-0 mt-0.5" />
+            {!config.contactConfigured ? (
+              <div
+                role="status"
+                className="p-6 rounded-2xl bg-amber-500/10 dark:bg-yellow-400/10 border-2 border-amber-500/50 dark:border-yellow-400/50 text-foreground space-y-4"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-6 h-6 text-amber-600 dark:text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <h4 className="font-extrabold text-lg">
+                      {t.contact.form.unavailableTitle}
+                    </h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {t.contact.form.unavailableDescription}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row flex-wrap gap-3">
+                  <a
+                    href={`${config.channels.whatsappUrl}?text=Olá,%20gostaria%20de%20solicitar%20um%20orçamento%20com%20a%20rtcTECH.`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm shadow-md transition-colors"
+                  >
+                    <span>{t.contact.form.whatsappCta}</span>
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                  </a>
+
+                  <a
+                    href={config.channels.emailHref}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border-2 border-border hover:border-amber-500 dark:hover:border-yellow-400 bg-background text-foreground font-bold text-sm transition-colors"
+                  >
+                    <Mail className="w-4 h-4" aria-hidden="true" />
+                    <span>{t.contact.form.emailCta}</span>
+                  </a>
+
+                  <a
+                    href={config.channels.phoneHref}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border-2 border-border hover:border-amber-500 dark:hover:border-yellow-400 bg-background text-foreground font-bold text-sm transition-colors"
+                  >
+                    <Phone className="w-4 h-4" aria-hidden="true" />
+                    <span>{t.contact.form.phoneCta}</span>
+                  </a>
+                </div>
+              </div>
+            ) : isSubmitted ? (
+              <div
+                role="status"
+                className="p-6 rounded-2xl bg-amber-500/10 dark:bg-yellow-400/10 border-2 border-amber-500 dark:border-yellow-400 text-foreground flex items-start gap-4 animate-fade-in-up"
+              >
+                <CheckCircle2 className="w-6 h-6 text-amber-600 dark:text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <h4 className="font-extrabold text-lg mb-1">
                     {t.contact.form.success}
                   </h4>
-                  {ticketId && (
+                  {referenceId && (
                     <p className="text-xs font-mono text-muted-foreground mt-1">
-                      {t.contact.form.ticketLabel}: <strong className="text-foreground">{ticketId}</strong>
+                      {t.contact.form.ticketLabel}: <strong className="text-foreground">{referenceId}</strong>
                     </p>
                   )}
                   <Button
+                    type="button"
                     onClick={() => {
                       setIsSubmitted(false);
-                      setTicketId(null);
+                      setReferenceId(null);
                     }}
                     variant="outline"
                     className="mt-4 border-amber-500 dark:border-yellow-400 text-foreground hover:bg-yellow-400 hover:text-black font-bold"
@@ -201,7 +321,21 @@ export default function ContactSection() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                {/* Honeypot anti-spam field */}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="website">Website</label>
+                  <input
+                    id="website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={formData.website}
+                    onChange={handleChange}
+                  />
+                </div>
+
                 <div className="grid sm:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <Label htmlFor="name" className="text-foreground font-bold">
@@ -212,6 +346,9 @@ export default function ContactSection() {
                       name="name"
                       type="text"
                       required
+                      minLength={2}
+                      maxLength={120}
+                      aria-invalid={Boolean(fieldErrors.name)}
                       value={formData.name}
                       onChange={handleChange}
                       placeholder={t.contact.form.namePlaceholder}
@@ -228,6 +365,8 @@ export default function ContactSection() {
                       name="email"
                       type="email"
                       required
+                      maxLength={254}
+                      aria-invalid={Boolean(fieldErrors.email)}
                       value={formData.email}
                       onChange={handleChange}
                       placeholder={t.contact.form.emailPlaceholder}
@@ -245,6 +384,9 @@ export default function ContactSection() {
                     name="subject"
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={160}
+                    aria-invalid={Boolean(fieldErrors.subject)}
                     value={formData.subject}
                     onChange={handleChange}
                     placeholder={t.contact.form.subjectPlaceholder}
@@ -260,7 +402,10 @@ export default function ContactSection() {
                     id="message"
                     name="message"
                     required
+                    minLength={10}
+                    maxLength={3000}
                     rows={4}
+                    aria-invalid={Boolean(fieldErrors.message)}
                     value={formData.message}
                     onChange={handleChange}
                     placeholder={t.contact.form.messagePlaceholder}
@@ -269,22 +414,50 @@ export default function ContactSection() {
                 </div>
 
                 {errorMsg && (
-                  <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{errorMsg}</span>
+                  <div
+                    role="alert"
+                    className="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-700 dark:text-red-300 text-sm space-y-3"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{errorMsg}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 pl-6">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isSubmitting}
+                        onClick={executeSubmit}
+                        className="border-red-500/50 text-foreground hover:bg-red-500/15 font-semibold"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                        {t.contact.form.retry}
+                      </Button>
+                      <a
+                        href={`${config.channels.whatsappUrl}?text=Olá,%20preciso%20de%20atendimento%20da%20rtcTECH.`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                      >
+                        <span>{t.contact.form.whatsappCta}</span>
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                 )}
 
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-yellow-400 text-black hover:bg-yellow-300 font-black text-lg py-4 rounded-xl shadow-xl transition-all duration-300 flex items-center justify-center gap-2"
+                  aria-busy={isSubmitting}
+                  className="w-full bg-yellow-400 text-black hover:bg-yellow-300 font-black text-lg py-4 rounded-xl shadow-xl transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <span>{t.contact.form.submitting}</span>
                   ) : (
                     <>
-                      <Send className="w-5 h-5" />
+                      <Send className="w-5 h-5" aria-hidden="true" />
                       <span>{t.contact.form.submit}</span>
                     </>
                   )}

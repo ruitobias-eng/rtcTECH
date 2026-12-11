@@ -1,0 +1,47 @@
+{
+  "phase": "RTC.1.0",
+  "capturedAt": "2026-12-11T01:42:06Z",
+  "repository": "https://github.com/ruitobias-eng/rtcTECH.git",
+  "productionUrl": "https://ruitobias-eng.github.io/rtcTECH/",
+  "git": {
+    "localGitPresent": false,
+    "gitStatusOutput": "fatal: not a git repository (or any of the parent directories): .git",
+    "gitRevParseHeadOutput": "fatal: not a git repository (or any of the parent directories): .git",
+    "gitDiffStatOutput": "not executed (no .git directory in sandbox workspace)",
+    "gitDiffCheckOutput": "warning: Not a git repository. Use --no-index to compare two paths outside a working tree",
+    "gitLsRemoteOriginRefsHeadsMainOutput": "fatal: 'origin' does not appear to be a git repository",
+    "gitLsRemotePublicMain": "9edd6e1b502af35d227bb23fb723aee7de20cd24"
+  },
+  "workspaceFilesAtStart": [
+    ".aistudio",
+    ".env.example",
+    ".github/workflows/deploy.yml",
+    ".gitignore",
+    "README.md",
+    "bun.lock",
+    "dist/",
+    "index.html",
+    "metadata.json",
+    "package.json",
+    "public/",
+    "server.ts",
+    "src/",
+    "tsconfig.json",
+    "vite.config.ts"
+  ],
+  "preservedPriorFeatures": [
+    "Hero logo above tagline with reduced top spacing and without redundant text",
+    "Linear technical line-art images in Hero and Services",
+    "Featured SublimStudio card with theme-aware light/dark screenshots",
+    "Footer copyright 2027 rtcTECH TI e Automação",
+    "rtcBot avatar BIbol01_1a10ea99.jpg",
+    "GitHub Pages relative base ./ and workflow enablement",
+    "Browser-first ThemeContext initialization (rtctech-theme)",
+    "Legacy AuditReport.dbtiRecommendations and localStorage dbti-language contracts"
+  ],
+  "environment": {
+    "nodeVersion": "v22.23.5",
+    "npmVersion": "10.9.9",
+    "headlessBrowserAvailable": false
+  }
+}

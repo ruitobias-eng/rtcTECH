@@ -1,5 +1,13 @@
-import React, { useState, useRef, useEffect } from "react";
-import { X, Send, Sparkles, PhoneCall, RefreshCw } from "lucide-react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { X, Send, Sparkles, PhoneCall, RefreshCw, Cpu, AlertTriangle } from "lucide-react";
+import { useLanguage } from "@/components/LanguageContext";
+import { getClientConfig } from "@/config/appConfig";
+import {
+  ChatErrorCode,
+  MAX_CHAT_MESSAGE_LENGTH,
+  MAX_STORED_CHAT_MESSAGES,
+  sendChatMessage,
+} from "@/services/chatService";
 
 const ASSISTANT_AVATAR = "./assets/aistudio/BIbol01_1a10ea99.jpg";
 
@@ -8,47 +16,32 @@ interface Message {
   sender: "user" | "bot";
   text: string;
   time: string;
+  isSystemWelcome?: boolean;
 }
 
-const QUICK_SUGGESTIONS = [
-  "🌐 Como diagnosticar lentidão na rede ou Wi-Fi?",
-  "🔒 Como proteger minha empresa contra vírus e ataques?",
-  "🤖 Orçamento para Automação Industrial e CLPs",
-  "💬 Como funciona o Chatbot com IA para suporte?",
-  "☁️ Serviços de Infraestrutura de Nuvem e Backup",
-  "📞 Falar com Engenheiro no WhatsApp (15) 98100-9064",
-];
+type UiBotMode = "static" | "fullstack" | "fallback";
 
-const getClientFallbackResponse = (message: string): string => {
-  const lowerMsg = message.toLowerCase();
-  if (lowerMsg.includes("rede") || lowerMsg.includes("wifi") || lowerMsg.includes("wi-fi") || lowerMsg.includes("ip") || lowerMsg.includes("dns") || lowerMsg.includes("internet") || lowerMsg.includes("vpn")) {
-    return `🌐 **Suporte e Diagnóstico de Redes & Conectividade**\n\nPara resolver ou otimizar a rede da sua empresa:\n1. **Verifique o DNS:** Teste os servidores DNS públicos (como \`1.1.1.1\` ou \`8.8.8.8\`).\n2. **Conflito de IP:** Certifique-se de que a rede utiliza DHCP configurado corretamente com faixa adequada.\n3. **Infraestrutura:** Cabos Cat6 e roteadores corporativos evitam gargalos em redes comerciais.\n4. **VPN Corporativa:** Para acesso remoto seguro à infraestrutura da empresa.\n\n💡 A **rtcTECH** projeta e gerencia redes corporativas e infraestrutura de TI de alta velocidade! Quer falar com um engenheiro no **WhatsApp (15) 98100-9064**?`;
-  } else if (lowerMsg.includes("segurança") || lowerMsg.includes("firewall") || lowerMsg.includes("antivirus") || lowerMsg.includes("ransomware") || lowerMsg.includes("hacker") || lowerMsg.includes("lgpd") || lowerMsg.includes("proteger")) {
-    return `🔒 **Segurança Cibernética & Proteção de Dados**\n\nPassos essenciais para proteger os sistemas da sua empresa:\n- **Firewall Dedicado:** Filtre conexões suspeitas e portas abertas desnecessárias.\n- **Autenticação em 2 Etapas (MFA):** Obrigue verificação em 2 fatores para e-mails e sistemas.\n- **Política de Backups:** Mantenha cópias isoladas fora da rede principal (Regra 3-2-1).\n- **Conscientização:** A maioria das invasões ocorre por engenharia social e e-mails de phishing.\n\n🛡️ A **rtcTECH** realiza auditorias de segurança e implementação de firewalls/VPNs corporativas!`;
-  } else if (lowerMsg.includes("banco de dados") || lowerMsg.includes("sql") || lowerMsg.includes("software") || lowerMsg.includes("sistema") || lowerMsg.includes("desenvolvimento") || lowerMsg.includes("programação")) {
-    return `💻 **Desenvolvimento de Software & Banco de Dados**\n\nDesenvolvemos sistemas corporativos sob medida com arquitetura moderna e segura:\n- **Linguagens:** C#/.NET, Java, Python, C/C++, Flutter, Delphi e TypeScript\n- **Bancos de Dados:** PostgreSQL, SQL Server, Firebird, MySQL e MongoDB\n- **Arquitetura:** APIs REST/GraphQL, microsserviços, sistemas fiscais e automação comercial\n\nPrecisa desenvolver um software ou sistema sob medida?`;
-  } else if (lowerMsg.includes("orçamento") || lowerMsg.includes("quote") || lowerMsg.includes("preço") || lowerMsg.includes("valor") || lowerMsg.includes("custo")) {
-    return `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode falar diretamente com nossa equipe técnica pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@rtctech.com**!`;
-  } else if (lowerMsg.includes("contato") || lowerMsg.includes("whatsapp") || lowerMsg.includes("telefone") || lowerMsg.includes("email") || lowerMsg.includes("falar")) {
-    return `Você pode falar com a equipe rtcTECH através dos canais oficiais:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@rtctech.com\n📍 **Endereço:** Apiaí - SP, Brasil`;
-  } else if (lowerMsg.includes("clp") || lowerMsg.includes("plc") || lowerMsg.includes("scada") || lowerMsg.includes("ihm") || lowerMsg.includes("automação")) {
-    return `A rtcTECH é especialista em **Automação Industrial & Indústria 5.0**! 🤖\n\nOferecemos:\n- Programação e integração de CLPs (Siemens, Rockwell, Schneider, Delta)\n- Desenvolvimento de sistemas SCADA e telas IHMs\n- Integração de sensores, atuadores e redes industriais (Modbus, Profinet, MQTT)\n- Células com robôs e cobots para otimização da produção\n\nQuer agendar uma avaliação técnica para sua fábrica?`;
-  } else if (lowerMsg.includes("chatbot") || lowerMsg.includes("ia") || lowerMsg.includes("inteligência artificial") || lowerMsg.includes("atendimento")) {
-    return `Desenvolvemos **Assistentes Virtuais & Chatbots com Inteligência Artificial** sob medida! 💬✨\n\nFuncionam 24/7 em sites, WhatsApp ou sistemas internos, realizando atendimentos automáticos, qualificação de oportunidades, suporte de TI e respostas técnicas.\n\nGostaria de ver uma demonstração ou integrar um assistente inteligente no seu negócio?`;
-  } else {
-    return `Olá! Sou o **rtcTECH Bot IA**, assistente virtual e consultor de atendimento em TI e Engenharia da **rtcTECH TI & Automação**. 👋\n\nPosso ajudar você com:\n• **Atendimento e Orçamentos de Serviços rtcTECH**\n• **Diagnósticos de TI, Redes & Segurança Cibernética**\n• **Projetos de Automação Industrial (CLP, SCADA, IHMs)**\n• **Sistemas & ERPs sob medida**\n• **Infraestrutura de Nuvem & Servidores**\n\nComo posso ajudar você hoje? Se desejar, também pode nos chamar no **WhatsApp (15) 98100-9064**!`;
-  }
-};
+function formatNowTime(): string {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
 export default function VirtualAssistantChat() {
+  const { t, language } = useLanguage();
+  const config = useMemo(() => getClientConfig(), []);
+
   const [isOpen, setIsOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(true);
-  const [messages, setMessages] = useState<Message[]>([
+  const [botMode, setBotMode] = useState<UiBotMode>(() =>
+    config.appMode === "static" ? "static" : "fullstack"
+  );
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>(() => [
     {
       id: "welcome-1",
       sender: "bot",
-      text: "Olá! Sou o **rtcTECH Bot IA**, o assistente virtual de atendimento da **rtcTECH TI & Automação**. 👋\n\nComo posso ajudar no seu atendimento hoje? Posso tirar dúvidas técnicas de TI, redes, segurança cibernética, automação industrial ou fornecer orçamentos para novos projetos!",
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      text: config.appMode === "static" ? t.chat.welcomeStatic : t.chat.welcomeFullstack,
+      time: formatNowTime(),
+      isSystemWelcome: true,
     },
   ]);
   const [input, setInput] = useState("");
@@ -66,79 +59,121 @@ export default function VirtualAssistantChat() {
     }
   }, [isOpen, messages]);
 
+  // Keep welcome text synchronized when switching language before conversation starts
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].isSystemWelcome) {
+        return [
+          {
+            ...prev[0],
+            text: config.appMode === "static" ? t.chat.welcomeStatic : t.chat.welcomeFullstack,
+          },
+        ];
+      }
+      return prev;
+    });
+  }, [language, config.appMode, t.chat.welcomeStatic, t.chat.welcomeFullstack]);
+
+  // Keyboard accessibility: close on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
+  const mapFallbackNotice = (code?: ChatErrorCode): string => {
+    if (code === "TIMEOUT") return t.chat.fallbackNoticeTimeout;
+    if (code === "MESSAGE_TOO_LONG") return t.chat.limitNotice;
+    return t.chat.fallbackNoticeUnavailable;
+  };
+
   const handleSend = async (customText?: string) => {
-    const textToSend = customText || input;
-    if (!textToSend.trim() || isLoading) return;
+    const textToSend = (customText ?? input).trim();
+    if (!textToSend || isLoading) return;
+
+    const clampedText = textToSend.slice(0, MAX_CHAT_MESSAGE_LENGTH);
 
     const userMessage: Message = {
       id: `user-${Date.now()}`,
       sender: "user",
-      text: textToSend.trim(),
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      text: clampedText,
+      time: formatNowTime(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    const nextMessagesWithUser = [...messages, userMessage].slice(-MAX_STORED_CHAT_MESSAGES);
+    setMessages(nextMessagesWithUser);
     if (!customText) setInput("");
     setIsLoading(true);
 
     try {
-      // Send chat history and current message to backend server
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: textToSend,
-          history: messages.map((m) => ({ sender: m.sender, text: m.text })),
-        }),
-      });
+      const historyForRequest = messages.map((m) => ({
+        sender: m.sender,
+        text: m.text,
+      }));
 
-      const data = await response.json();
+      const result = await sendChatMessage(clampedText, historyForRequest, language, config);
 
-      if (data.success && data.reply) {
-        const botMessage: Message = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: data.reply,
-          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, botMessage]);
+      if (result.source === "server-ai") {
+        setBotMode("fullstack");
+        setFallbackNotice(null);
+      } else if (result.source === "local-fallback") {
+        setBotMode("fallback");
+        setFallbackNotice(mapFallbackNotice(result.errorCode));
       } else {
-        throw new Error(data.error || "Failed to parse reply");
+        setBotMode("static");
+        setFallbackNotice(null);
       }
-    } catch (err) {
-      console.warn("Server chat API unavailable or on static host, using client-side smart engine:", err);
-      const fallbackReply = getClientFallbackResponse(textToSend);
-      const fallbackMsg: Message = {
-        id: `bot-fallback-${Date.now()}`,
+
+      const botMessage: Message = {
+        id: `bot-${Date.now()}`,
         sender: "bot",
-        text: fallbackReply,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        text: result.reply,
+        time: formatNowTime(),
       };
-      setMessages((prev) => [...prev, fallbackMsg]);
+
+      setMessages((prev) => [...prev, botMessage].slice(-MAX_STORED_CHAT_MESSAGES));
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleClearHistory = () => {
+    setFallbackNotice(null);
+    setBotMode(config.appMode === "static" ? "static" : "fullstack");
     setMessages([
       {
         id: "welcome-reset",
         sender: "bot",
-        text: "Histórico reiniciado! Como posso ajudar você agora?",
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        text: t.chat.historyReset,
+        time: formatNowTime(),
+        isSystemWelcome: true,
       },
     ]);
   };
 
-  const openWhatsApp = () => {
-    window.open("https://wa.me/5515981009064?text=Olá,%20estou%20no%20site%20da%20rtcTECH%20e%20gostaria%20de%20atendimento.", "_blank");
-  };
+  const modeBadgeLabel =
+    botMode === "fullstack"
+      ? t.chat.modeBadgeFullstack
+      : botMode === "fallback"
+      ? t.chat.modeBadgeFallback
+      : t.chat.modeBadgeStatic;
 
-  // Helper to render bold text and line breaks from markdown-like responses
+  const modeSubtitle =
+    botMode === "fullstack"
+      ? t.chat.headerSubtitleFullstack
+      : botMode === "fallback"
+      ? t.chat.headerSubtitleFallback
+      : t.chat.headerSubtitleStatic;
+
+  const whatsappHref = `${config.channels.whatsappUrl}?text=Olá,%20estou%20no%20site%20da%20rtcTECH%20e%20gostaria%20de%20atendimento.`;
+
   const renderFormattedText = (content: string) => {
     return content.split("\n").map((line, lineIdx) => {
-      // Parse bold **text**
       const parts = line.split(/(\*\*.*?\*\*)/g);
       return (
         <p key={lineIdx} className={lineIdx > 0 ? "mt-1.5" : ""}>
@@ -158,30 +193,40 @@ export default function VirtualAssistantChat() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 font-sans">
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 font-sans max-w-[calc(100vw-2rem)]">
       {/* Floating Trigger Button */}
       {!isOpen && (
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-3 bg-slate-900/90 hover:bg-slate-900 border-2 border-yellow-400 text-white rounded-full p-2 pr-5 shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 focus:outline-none"
-          title="Atendimento Virtual rtcTECH"
+          className="group relative flex items-center gap-3 bg-slate-900/95 hover:bg-slate-900 border-2 border-yellow-400 text-white rounded-full p-2 pr-4 sm:pr-5 shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
+          title={t.chat.triggerTitle}
+          aria-label={t.chat.triggerTitle}
         >
-          <div className="relative">
+          <div className="relative shrink-0">
             <img
               src={ASSISTANT_AVATAR}
-              alt="rtcBot Virtual Assistant"
-              className="w-12 h-12 rounded-full object-cover object-top border border-yellow-400/80 shadow-md bg-amber-50"
+              alt={t.chat.botName}
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover object-top border border-yellow-400/80 shadow-md bg-amber-50"
               referrerPolicy="no-referrer"
             />
-            <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-slate-900 rounded-full animate-pulse" />
+            <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-slate-900 rounded-full" />
           </div>
 
           <div className="flex flex-col text-left">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-yellow-400 tracking-wide uppercase">rtcBot IA</span>
-              <Sparkles className="w-3 h-3 text-yellow-400 animate-spin" style={{ animationDuration: "3s" }} />
+              <span className="text-xs font-bold text-yellow-400 tracking-wide uppercase">
+                {t.chat.botName}
+              </span>
+              {botMode === "fullstack" ? (
+                <Sparkles className="w-3 h-3 text-yellow-400" aria-hidden="true" />
+              ) : (
+                <Cpu className="w-3 h-3 text-yellow-400" aria-hidden="true" />
+              )}
             </div>
-            <span className="text-xs font-semibold text-slate-200">Atendimento 24/7</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-200">
+              {t.chat.triggerSubtitle}
+            </span>
           </div>
 
           {hasUnread && (
@@ -194,81 +239,110 @@ export default function VirtualAssistantChat() {
 
       {/* Expanded Chat Drawer / Widget */}
       {isOpen && (
-        <div className="w-[360px] sm:w-[400px] h-[540px] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300 animate-in fade-in slide-in-from-bottom-5">
+        <div
+          role="dialog"
+          aria-label={t.chat.triggerTitle}
+          className="w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] h-[min(540px,80vh)] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300 animate-in fade-in slide-in-from-bottom-5"
+        >
           {/* Header */}
-          <div className="bg-slate-900 border-b border-slate-800 px-4 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="relative">
+          <div className="bg-slate-900 border-b border-slate-800 px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="relative shrink-0">
                 <img
                   src={ASSISTANT_AVATAR}
-                  alt="rtcBot Avatar"
+                  alt={t.chat.botName}
                   className="w-10 h-10 rounded-full object-cover object-top border-2 border-yellow-400 shadow-md bg-amber-50"
                   referrerPolicy="no-referrer"
                 />
                 <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-slate-900 rounded-full" />
               </div>
 
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h3 className="font-bold text-sm text-white">rtcBot</h3>
-                  <span className="text-[10px] bg-yellow-400/20 text-yellow-400 border border-yellow-400/30 px-1.5 py-0.5 rounded font-mono font-medium">
-                    rtcTECH IA
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="font-bold text-sm text-white">{t.chat.botName}</h3>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium border ${
+                      botMode === "fallback"
+                        ? "bg-amber-500/20 text-amber-300 border-amber-400/40"
+                        : botMode === "fullstack"
+                        ? "bg-yellow-400/20 text-yellow-400 border-yellow-400/30"
+                        : "bg-sky-500/20 text-sky-300 border-sky-400/30"
+                    }`}
+                  >
+                    {modeBadgeLabel}
                   </span>
                 </div>
-                <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                  Online • Assistente Virtual
+                <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1 truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 inline-block" />
+                  <span className="truncate">{modeSubtitle}</span>
                 </p>
               </div>
             </div>
 
             {/* Header Action Tools */}
-            <div className="flex items-center gap-1 text-slate-400">
-              <button
-                onClick={openWhatsApp}
+            <div className="flex items-center gap-1 text-slate-400 shrink-0">
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="p-1.5 hover:text-emerald-400 hover:bg-slate-800 rounded-lg transition-colors"
-                title="Atendimento via WhatsApp (15) 3552-2325"
+                title={t.chat.whatsappTitle}
+                aria-label={t.chat.whatsappTitle}
               >
-                <PhoneCall className="w-4 h-4" />
-              </button>
+                <PhoneCall className="w-4 h-4" aria-hidden="true" />
+              </a>
               <button
+                type="button"
                 onClick={handleClearHistory}
                 className="p-1.5 hover:text-yellow-400 hover:bg-slate-800 rounded-lg transition-colors"
-                title="Limpar Conversa"
+                title={t.chat.clearTitle}
+                aria-label={t.chat.clearTitle}
               >
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
                 className="p-1.5 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-                title="Fechar"
+                title={t.chat.closeTitle}
+                aria-label={t.chat.closeTitle}
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
+          {fallbackNotice && (
+            <div
+              role="status"
+              className="px-3 py-1.5 bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-[11px] flex items-center gap-1.5"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+              <span>{fallbackNotice}</span>
+            </div>
+          )}
+
           {/* Chat Body */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-slate-800">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-slate-800">
             {messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`flex gap-2.5 max-w-[85%] ${
+                className={`flex gap-2.5 max-w-[88%] ${
                   msg.sender === "user" ? "ml-auto flex-row-reverse" : "mr-auto"
                 }`}
               >
                 {msg.sender === "bot" && (
                   <img
                     src={ASSISTANT_AVATAR}
-                    alt="rtcBot"
+                    alt={t.chat.botName}
                     className="w-7 h-7 rounded-full object-cover object-top border border-yellow-400/50 shrink-0 mt-0.5 bg-amber-50"
                     referrerPolicy="no-referrer"
                   />
                 )}
 
-                <div>
+                <div className="min-w-0">
                   <div
-                    className={`p-3 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                    className={`p-3 rounded-2xl text-xs sm:text-sm leading-relaxed break-words ${
                       msg.sender === "user"
                         ? "bg-yellow-500 text-slate-950 font-medium rounded-br-xs shadow-md"
                         : "bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-xs shadow-sm"
@@ -291,7 +365,7 @@ export default function VirtualAssistantChat() {
               <div className="flex gap-2.5 mr-auto max-w-[80%]">
                 <img
                   src={ASSISTANT_AVATAR}
-                  alt="rtcBot"
+                  alt={t.chat.botName}
                   className="w-7 h-7 rounded-full object-cover object-top border border-yellow-400/50 shrink-0 animate-pulse bg-amber-50"
                   referrerPolicy="no-referrer"
                 />
@@ -301,7 +375,7 @@ export default function VirtualAssistantChat() {
                     <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
                     <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
-                  <span>rtcBot digitando...</span>
+                  <span>{t.chat.typing}</span>
                 </div>
               </div>
             )}
@@ -311,9 +385,10 @@ export default function VirtualAssistantChat() {
 
           {/* Suggestion Chips */}
           <div className="px-3 py-2 bg-slate-900/60 border-t border-slate-800/80 overflow-x-auto whitespace-nowrap scrollbar-none flex gap-1.5">
-            {QUICK_SUGGESTIONS.map((sugg, idx) => (
+            {t.chat.suggestions.map((sugg, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handleSend(sugg)}
                 disabled={isLoading}
                 className="text-[11px] bg-slate-800/80 hover:bg-yellow-400/20 hover:text-yellow-300 border border-slate-700/60 hover:border-yellow-400/40 text-slate-300 px-2.5 py-1 rounded-full transition-all shrink-0 active:scale-95 disabled:opacity-50"
@@ -328,19 +403,28 @@ export default function VirtualAssistantChat() {
             <input
               type="text"
               value={input}
+              maxLength={MAX_CHAT_MESSAGE_LENGTH}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              placeholder="Digite sua dúvida ou mensagem..."
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder={t.chat.inputPlaceholder}
+              aria-label={t.chat.inputAria}
               disabled={isLoading}
-              className="flex-1 bg-slate-950 border border-slate-800 focus:border-yellow-400 text-slate-100 text-xs sm:text-sm rounded-xl px-3.5 py-2.5 focus:outline-none transition-colors placeholder:text-slate-500"
+              className="flex-1 min-w-0 bg-slate-950 border border-slate-800 focus:border-yellow-400 text-slate-100 text-xs sm:text-sm rounded-xl px-3.5 py-2.5 focus:outline-none transition-colors placeholder:text-slate-500"
             />
             <button
+              type="button"
               onClick={() => handleSend()}
               disabled={!input.trim() || isLoading}
               className="p-2.5 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-slate-950 font-bold rounded-xl transition-all shadow-md active:scale-95 shrink-0"
-              title="Enviar mensagem"
+              title={t.chat.sendTitle}
+              aria-label={t.chat.sendTitle}
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>

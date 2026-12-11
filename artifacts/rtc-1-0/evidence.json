@@ -1,0 +1,69 @@
+{
+  "phase": "RTC.1.0",
+  "classification": "PARCIALMENTE APROVADA",
+  "generatedAt": "2026-12-11T01:42:06Z",
+  "commands": [
+    {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "tsc --noEmit completed with zero errors"
+    },
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "9/9 subtests passed via tsx --test tests/*.test.ts (mocked HTTP/providers/AI)"
+    },
+    {
+      "command": "npx vite build",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "Static frontend bundle generated in dist/ (2105 modules)"
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "Frontend vite build + esbuild CJS bundle dist/server.cjs (32.7kb)"
+    },
+    {
+      "command": "CJS boot check (dist/server.cjs -> GET /api/health)",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "HTTP 200 returned without import.meta.url failure; capabilities accurately reported unconfigured in default env"
+    },
+    {
+      "command": "Bundle secret & fake-protocol scan (dist/assets/)",
+      "exitCode": 0,
+      "status": "PASS",
+      "summary": "Zero occurrences of GEMINI_API_KEY or RTC-INQ- in client bundle"
+    },
+    {
+      "command": "Headless browser visual & viewport screenshot capture",
+      "exitCode": null,
+      "status": "BLOCKED_ENV",
+      "summary": "No Chromium, Chrome, Firefox, or Playwright browser binary installed in container sandbox"
+    }
+  ],
+  "changedFiles": [
+    ".env.example",
+    "package.json",
+    "server.ts",
+    "vite.config.ts",
+    "src/config/appConfig.ts",
+    "src/config/serverConfig.ts",
+    "src/services/contactService.ts",
+    "src/services/chatService.ts",
+    "src/components/ContactSection.tsx",
+    "src/components/VirtualAssistantChat.tsx",
+    "src/components/LanguageContext.tsx",
+    "tests/rtc10.test.ts"
+  ],
+  "externalPendingConfig": [
+    "Configure VITE_CONTACT_PROVIDER=formspree and a real VITE_FORMSPREE_FORM_ID in GitHub Actions/Pages environment or keep static mode with direct WhatsApp/Email channels",
+    "Configure server secrets (GEMINI_API_KEY, CONTACT_DELIVERY_PROVIDER, CONTACT_FORMSPREE_FORM_ID or CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS) in full-stack runtime",
+    "Enable or verify live Formspree/Webhook delivery test in production after secret injection",
+    "Run real browser Playwright/Lighthouse visual capture in CI or workstation with Chromium"
+  ]
+}

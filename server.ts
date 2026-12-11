@@ -1,67 +1,378 @@
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import path from "path";
-import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { loadServerConfig, ServerConfig } from "./src/config/serverConfig";
 
 dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+export interface ContactValidationResult {
+  valid: boolean;
+  isSpam?: boolean;
+  code?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  sanitized?: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+    company?: string;
+    budget?: string;
+  };
+}
 
-async function startServer() {
+export interface AIClientLike {
+  models: {
+    generateContent: (params: Record<string, unknown>) => Promise<{ text?: string }>;
+  };
+}
+
+export interface CreateAppOptions {
+  serverConfig?: ServerConfig;
+  fetchImpl?: typeof fetch;
+  aiClient?: AIClientLike | null;
+  skipVite?: boolean;
+  log?: (level: "info" | "warn" | "error", message: string) => void;
+}
+
+const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:\"]+@[^\s@<>()[\]\\,;:\"]+\.[^\s@<>()[\]\\,;:\"]{2,}$/;
+const CONTROL_CHAR_REGEX = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g;
+
+function stripControlChars(value: string): string {
+  return value.replace(CONTROL_CHAR_REGEX, "").trim();
+}
+
+export function validateContactPayload(body: unknown): ContactValidationResult {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return {
+      valid: false,
+      code: "INVALID_PAYLOAD",
+      error: "Request body must be a JSON object.",
+    };
+  }
+
+  const payload = body as Record<string, unknown>;
+
+  // Honeypot anti-spam fields
+  const honeypotWebsite = typeof payload.website === "string" ? payload.website.trim() : "";
+  const honeypotGotcha = typeof payload._gotcha === "string" ? payload._gotcha.trim() : "";
+  if (honeypotWebsite || honeypotGotcha) {
+    return {
+      valid: false,
+      isSpam: true,
+      code: "SPAM_DETECTED",
+      error: "Submission rejected by anti-spam protection.",
+    };
+  }
+
+  const fieldErrors: Record<string, string> = {};
+
+  const rawName = typeof payload.name === "string" ? stripControlChars(payload.name) : "";
+  if (!rawName || rawName.length < 2 || rawName.length > 120 || /[\r\n]/.test(rawName)) {
+    fieldErrors.name = "Name must be between 2 and 120 characters.";
+  }
+
+  const rawEmail = typeof payload.email === "string" ? stripControlChars(payload.email) : "";
+  if (
+    !rawEmail ||
+    rawEmail.length > 254 ||
+    /[\r\n]/.test(rawEmail) ||
+    !EMAIL_REGEX.test(rawEmail)
+  ) {
+    fieldErrors.email = "A valid email address (max 254 characters) is required.";
+  }
+
+  const hasExplicitSubject = payload.subject !== undefined;
+  const rawSubjectInput =
+    typeof payload.subject === "string"
+      ? stripControlChars(payload.subject)
+      : typeof payload.service === "string"
+      ? stripControlChars(payload.service)
+      : "";
+
+  if (hasExplicitSubject && (rawSubjectInput.length < 2 || rawSubjectInput.length > 160 || /[\r\n]/.test(rawSubjectInput))) {
+    fieldErrors.subject = "Subject must be between 2 and 160 characters.";
+  } else if (!hasExplicitSubject && rawSubjectInput && (rawSubjectInput.length < 2 || rawSubjectInput.length > 160 || /[\r\n]/.test(rawSubjectInput))) {
+    fieldErrors.subject = "Service/subject must be between 2 and 160 characters.";
+  }
+
+  const rawMessage = typeof payload.message === "string" ? stripControlChars(payload.message) : "";
+  if (!rawMessage || rawMessage.length < 10 || rawMessage.length > 3000) {
+    fieldErrors.message = "Message must be between 10 and 3000 characters.";
+  }
+
+  const rawCompany = typeof payload.company === "string" ? stripControlChars(payload.company) : undefined;
+  if (rawCompany !== undefined && rawCompany.length > 120) {
+    fieldErrors.company = "Company must not exceed 120 characters.";
+  }
+
+  const rawBudget = typeof payload.budget === "string" ? stripControlChars(payload.budget) : undefined;
+  if (rawBudget !== undefined && rawBudget.length > 80) {
+    fieldErrors.budget = "Budget must not exceed 80 characters.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      valid: false,
+      code: "VALIDATION_ERROR",
+      error: "Invalid or missing contact form fields.",
+      fieldErrors,
+    };
+  }
+
+  // Link-flood anti-spam protection
+  const urlMatches = rawMessage.match(/https?:\/\/\S+/gi) || [];
+  if (urlMatches.length > 5) {
+    return {
+      valid: false,
+      isSpam: true,
+      code: "SPAM_DETECTED",
+      error: "Message contains too many links.",
+    };
+  }
+
+  return {
+    valid: true,
+    sanitized: {
+      name: rawName,
+      email: rawEmail,
+      subject: rawSubjectInput || "Consulta Técnica",
+      message: rawMessage,
+      ...(rawCompany ? { company: rawCompany } : {}),
+      ...(rawBudget ? { budget: rawBudget } : {}),
+    },
+  };
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    return forwarded.split(",")[0].trim();
+  }
+  return req.ip || req.socket.remoteAddress || "unknown";
+}
+
+export function createRateLimiter(options: { windowMs: number; max: number }) {
+  const hits = new Map<string, number[]>();
+  const MAX_TRACKED_KEYS = 2000;
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = getClientIp(req);
+    const windowStart = now - options.windowMs;
+
+    if (hits.size > MAX_TRACKED_KEYS) {
+      for (const [trackedKey, timestamps] of hits.entries()) {
+        if (timestamps.every((t) => t <= windowStart)) {
+          hits.delete(trackedKey);
+        }
+      }
+    }
+
+    const existing = (hits.get(key) || []).filter((t) => t > windowStart);
+    if (existing.length >= options.max) {
+      const retryAfterSec = Math.max(1, Math.ceil((existing[0] + options.windowMs - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfterSec));
+      return res.status(429).json({
+        success: false,
+        code: "RATE_LIMITED",
+        error: "Too many requests. Please wait before trying again.",
+      });
+    }
+
+    existing.push(now);
+    hits.set(key, existing);
+    next();
+  };
+}
+
+function isOriginPermitted(
+  origin: string,
+  req: Request,
+  config: ServerConfig
+): boolean {
+  if (config.allowedOrigins.includes(origin)) {
+    return true;
+  }
+
+  try {
+    const parsedOrigin = new URL(origin);
+    const hostHeader = req.get("host") || "";
+    if (hostHeader && parsedOrigin.host === hostHeader) {
+      return true;
+    }
+
+    if (!config.isProduction && config.allowedOrigins.length === 0) {
+      const host = parsedOrigin.hostname.toLowerCase();
+      if (
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host.endsWith(".run.app")
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+async function fetchWithTimeout(
+  fetchFn: typeof fetch,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<globalThis.Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetchFn(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function createApp(options: CreateAppOptions = {}) {
+  const serverConfig = options.serverConfig ?? loadServerConfig();
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const log =
+    options.log ??
+    ((level, message) => {
+      if (level === "error") console.error(message);
+      else if (level === "warn") console.warn(message);
+      else console.log(message);
+    });
+
+  for (const warning of serverConfig.warnings) {
+    log("warn", `[config] ${warning}`);
+  }
+
   const app = express();
-  const PORT = 3000;
+  app.disable("x-powered-by");
 
-  app.use(express.json({ limit: "2mb" }));
+  // Baseline HTTP security headers
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
 
-  // Initialize Gemini AI lazily if key exists
-  let aiClient: GoogleGenAI | null = null;
-  function getAIClient() {
-    if (!aiClient && process.env.GEMINI_API_KEY) {
-      aiClient = new GoogleGenAI({
-        apiKey: process.env.GEMINI_API_KEY,
+  // Strict CORS middleware for /api/*
+  app.use("/api", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (typeof origin === "string" && origin.trim()) {
+      if (!isOriginPermitted(origin.trim(), req, serverConfig)) {
+        return res.status(403).json({
+          success: false,
+          code: "CORS_FORBIDDEN",
+          error: "Cross-origin request blocked by CORS policy.",
+        });
+      }
+      res.setHeader("Access-Control-Allow-Origin", origin.trim());
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+    }
+
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+    next();
+  });
+
+  app.use(express.json({ limit: "256kb" }));
+
+  // Malformed JSON body error handler
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (
+      err instanceof SyntaxError &&
+      (err as unknown as { status?: number }).status === 400
+    ) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_JSON",
+        error: "Malformed JSON request body.",
+      });
+    }
+    next(err);
+  });
+
+  let cachedAiClient: AIClientLike | null = options.aiClient ?? null;
+  function getAIClient(): AIClientLike | null {
+    if (options.aiClient !== undefined) {
+      return options.aiClient;
+    }
+    if (!cachedAiClient && serverConfig.geminiApiKey) {
+      cachedAiClient = new GoogleGenAI({
+        apiKey: serverConfig.geminiApiKey,
         httpOptions: {
           headers: {
             "User-Agent": "aistudio-build",
           },
         },
-      });
+      }) as unknown as AIClientLike;
     }
-    return aiClient;
+    return cachedAiClient;
   }
 
-  // API Routes
-  app.get("/api/health", (_req, res) => {
+  const contactLimiter = createRateLimiter({
+    windowMs: serverConfig.rateLimit.windowMs,
+    max: serverConfig.rateLimit.contactMax,
+  });
+  const chatLimiter = createRateLimiter({
+    windowMs: serverConfig.rateLimit.windowMs,
+    max: serverConfig.rateLimit.chatMax,
+  });
+  const auditLimiter = createRateLimiter({
+    windowMs: serverConfig.rateLimit.windowMs,
+    max: serverConfig.rateLimit.auditMax,
+  });
+  const generalApiLimiter = createRateLimiter({
+    windowMs: serverConfig.rateLimit.windowMs,
+    max: serverConfig.rateLimit.apiMax,
+  });
+
+  // Honest Health Endpoint (no fabricated service status)
+  app.get("/api/health", generalApiLimiter, (_req, res) => {
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
       company: "rtcTECH",
-      environment: process.env.NODE_ENV || "development",
-      hasGeminiKey: !!process.env.GEMINI_API_KEY,
-      services: {
-        api_gateway: "operational",
-        cloud_nodes: "operational",
-        ai_lab_engine: "operational",
-        security_shield: "operational",
+      environment: serverConfig.nodeEnv,
+      uptimeSeconds: Math.floor(process.uptime()),
+      capabilities: {
+        geminiConfigured: Boolean(serverConfig.geminiApiKey || options.aiClient),
+        geminiModel: serverConfig.geminiModel,
+        contactDeliveryProvider: serverConfig.contactDeliveryProvider,
+        contactConfigured: serverConfig.contactDeliveryConfigured,
       },
     });
   });
 
   // AI Code & Architecture Audit Endpoint
-  app.post("/api/audit", async (req, res) => {
+  app.post("/api/audit", auditLimiter, async (req, res) => {
     try {
-      const { code, contextType, focusArea } = req.body;
+      const body = req.body as Record<string, unknown>;
+      const code = typeof body?.code === "string" ? body.code : "";
+      const contextType = typeof body?.contextType === "string" ? body.contextType.slice(0, 80) : "";
+      const focusArea = typeof body?.focusArea === "string" ? body.focusArea.slice(0, 80) : "";
 
-      if (!code || typeof code !== "string" || !code.trim()) {
-        return res.status(400).json({ error: "Code or architectural specification is required" });
+      if (!code.trim() || code.length > 8000) {
+        return res.status(400).json({
+          success: false,
+          error: "Code or architectural specification (1-8000 chars) is required.",
+        });
       }
 
       const client = getAIClient();
       if (client) {
         try {
-          const prompt = `You are rtcTECH's Principal AI & Cloud Architect. 
+          const prompt = `You are rtcTECH's Principal AI & Cloud Architect.
 Analyze the following ${contextType || "code/architecture"} sample with focus on ${focusArea || "overall quality, security, scalability, and performance"}.
 Provide a structured technical audit report in JSON format with the following key structure:
 {
@@ -86,7 +397,7 @@ ${code.slice(0, 4000)}
 Return strictly VALID JSON without markdown formatting around it if possible, or standard JSON.`;
 
           const response = await client.models.generateContent({
-            model: "gemini-4-hydrogen",
+            model: serverConfig.geminiModel,
             contents: prompt,
             config: {
               responseMimeType: "application/json",
@@ -97,27 +408,32 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
           if (rawText) {
             try {
               const parsed = JSON.parse(rawText);
-              return res.json({ success: true, report: parsed, poweredBy: "Gemini 2.5 AI Engine" });
-            } catch (err) {
-              console.warn("Failed to parse Gemini JSON output directly, returning clean fallback formatted response", err);
+              return res.json({
+                success: true,
+                report: parsed,
+                poweredBy: `Gemini (${serverConfig.geminiModel})`,
+              });
+            } catch {
+              log("warn", "[audit] Failed to parse Gemini JSON output; using heuristic report");
             }
           }
-        } catch (genError) {
-          console.error("Gemini API call failed during audit, falling back to heuristic engine:", genError);
+        } catch {
+          log("error", "[audit] Gemini upstream call failed; falling back to heuristic engine");
         }
       }
 
-      // Intelligent Heuristic Fallback Analysis Engine
       const lineCount = code.split("\n").length;
       const hasSecurity = /auth|token|jwt|crypto|password|secret|key|eval/i.test(code);
-      const hasDatabase = /sql|query|select|db|prisma|sequelize|mongo|firestore/i.test(code);
       const hasAsync = /async|await|promise|fetch|axios/i.test(code);
 
-      const healthScore = Math.min(94, Math.max(62, 100 - (lineCount > 150 ? 15 : 5) - (hasSecurity ? 0 : 8)));
+      const healthScore = Math.min(
+        94,
+        Math.max(62, 100 - (lineCount > 150 ? 15 : 5) - (hasSecurity ? 0 : 8))
+      );
 
       const fallbackReport = {
         healthScore,
-        summary: `rtcTECH static code audit detected ${lineCount} lines. Code displays solid structure with potential areas for automated query optimization and zero-trust authentication boundary reinforcement.`,
+        summary: `rtcTECH static code audit analyzed ${lineCount} lines. Code shows structured logic with opportunities to harden auth boundaries and concurrency handling.`,
         securityScore: hasSecurity ? 88 : 72,
         performanceScore: hasAsync ? 92 : 78,
         maintainabilityScore: 85,
@@ -132,8 +448,10 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
                 {
                   severity: "High" as const,
                   title: "Authentication / Secret Management Boundary Check",
-                  description: "No explicit cryptographic token verification or secure environment variable isolation was detected in this block.",
-                  recommendation: "Implement rtcTECH Zero-Trust vault integration and strict JWT payload validation.",
+                  description:
+                    "No explicit cryptographic token verification or secure environment variable isolation was detected in this block.",
+                  recommendation:
+                    "Enforce server-side environment secret isolation and strict token validation.",
                 },
               ]
             : []),
@@ -141,24 +459,24 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
             severity: "Medium" as const,
             title: "Memory & Concurrency Pool Optimization",
             description: "High concurrency loads could benefit from connection pooling or edge caching layers.",
-            recommendation: "Deploy Redis cluster / Cloudflare Workers edge caching layer to reduce origin load by up to 60%.",
+            recommendation: "Introduce bounded connection pools and caching for high-throughput paths.",
           },
         ],
         dbtiRecommendations: [
           {
             category: "Cloud Architecture",
-            title: "Auto-Scaling Microservices Packaging",
-            details: "Package container image using multi-stage Alpine Docker builds and deploy on rtcTECH Kubernetes cluster.",
+            title: "Containerized Service Isolation",
+            details: "Package runtime workloads with explicit resource limits and health checks.",
           },
           {
             category: "AI Optimization",
-            title: "Response Caching & Embeddings Index",
-            details: "Implement vector database caching for repetitive AI query completions.",
+            title: "Response Caching & Bounds",
+            details: "Enforce payload length limits and upstream timeouts on AI completions.",
           },
           {
             category: "Security Hardening",
-            title: "API Gateway Rate Limiting & OWASP Rules",
-            details: "Enforce web application firewall (WAF) rate limits (max 100 req/min per client IP).",
+            title: "API Gateway Rate Limiting & Validation",
+            details: "Enforce strict input validation and per-IP rate limiting.",
           },
         ],
       };
@@ -166,17 +484,22 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
       return res.json({
         success: true,
         report: fallbackReport,
-        poweredBy: "rtcTECH Enterprise Architectural Engine",
+        poweredBy: "rtcTECH Static Heuristic Engine",
       });
-    } catch (error) {
-      console.error("Audit API endpoint error:", error);
-      res.status(500).json({ error: "Internal server error performing audit analysis" });
+    } catch {
+      log("error", "[audit] Unexpected internal error");
+      return res.status(500).json({ success: false, error: "Internal server error performing audit analysis." });
     }
   });
 
   // Project Estimation Endpoint
-  app.post("/api/estimate", (req, res) => {
-    const { projectType, teamScale, timeline, features, complianceRequired } = req.body;
+  app.post("/api/estimate", generalApiLimiter, (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const projectType = typeof body?.projectType === "string" ? body.projectType : "";
+    const teamScale = typeof body?.teamScale === "string" ? body.teamScale : "";
+    const timeline = typeof body?.timeline === "string" ? body.timeline : "";
+    const features = Array.isArray(body?.features) ? body.features.slice(0, 20) : [];
+    const complianceRequired = Boolean(body?.complianceRequired);
 
     let baseCost = 15000;
     if (projectType === "ai_ml") baseCost = 28000;
@@ -184,13 +507,12 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
     if (projectType === "fullstack") baseCost = 25000;
     if (projectType === "cybersecurity") baseCost = 18000;
 
-    const featureMultiplier = (features?.length || 1) * 2500;
+    const featureMultiplier = Math.max(1, features.length) * 2500;
     const teamCost = teamScale === "enterprise" ? 20000 : teamScale === "growth" ? 10000 : 4000;
     const complianceCost = complianceRequired ? 8000 : 0;
 
     const estimatedTotalMin = Math.round(baseCost + featureMultiplier + teamCost + complianceCost);
     const estimatedTotalMax = Math.round(estimatedTotalMin * 1.35);
-
     const quoteId = `DBT-QT-${Math.floor(100000 + Math.random() * 900000)}`;
 
     res.json({
@@ -212,195 +534,266 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
     });
   });
 
-  // Contact Form Endpoint
-  app.post("/api/contact", (req, res) => {
-    const { name, email, company, service, subject, budget, message } = req.body;
-
-    if (!name || !email || !message) {
-      return res.status(400).json({ error: "Name, email, and message are required fields." });
+  // Contact Form Endpoint (real delivery adapter, zero fake acceptance, PII-free logs)
+  app.post("/api/contact", contactLimiter, async (req, res) => {
+    const validation = validateContactPayload(req.body);
+    if (!validation.valid || !validation.sanitized) {
+      log("warn", `[contact] rejected code=${validation.code || "VALIDATION_ERROR"}`);
+      return res.status(400).json({
+        success: false,
+        code: validation.code || "VALIDATION_ERROR",
+        error: validation.error || "Invalid contact submission.",
+        ...(validation.fieldErrors ? { fieldErrors: validation.fieldErrors } : {}),
+      });
     }
 
-    const ticketId = `RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (
+      serverConfig.contactDeliveryProvider === "none" ||
+      !serverConfig.contactDeliveryConfigured
+    ) {
+      log("warn", "[contact] unavailable reason=PROVIDER_UNCONFIGURED");
+      return res.status(503).json({
+        success: false,
+        code: "PROVIDER_UNCONFIGURED",
+        error: "Contact delivery provider is not configured on the server.",
+      });
+    }
 
-    res.json({
-      success: true,
-      ticketId,
-      message: "Thank you for reaching out to rtcTECH. A senior technical advisor will contact you within 4 business hours.",
-      details: {
-        name,
-        email,
-        company: company || "N/A",
-        serviceRequested: subject || service || "General Consultation",
-        receivedAt: new Date().toISOString(),
-      },
-    });
-  });
+    const sanitized = validation.sanitized;
 
-  // Virtual Assistant Chat Endpoint
-  app.post("/api/chat", async (req, res) => {
     try {
-      const { message, history } = req.body;
+      let targetUrl = "";
+      let requestBody: Record<string, unknown>;
 
-      if (!message || typeof message !== "string" || !message.trim()) {
-        return res.status(400).json({ error: "Message is required." });
+      if (serverConfig.contactDeliveryProvider === "formspree") {
+        targetUrl = `https://formspree.io/f/${encodeURIComponent(serverConfig.contactFormspreeFormId)}`;
+        requestBody = {
+          name: sanitized.name,
+          email: sanitized.email,
+          subject: sanitized.subject,
+          message: sanitized.message,
+          ...(sanitized.company ? { company: sanitized.company } : {}),
+          _subject: `[rtcTECH] ${sanitized.subject}`,
+        };
+      } else {
+        targetUrl = serverConfig.contactWebhookUrl;
+        requestBody = {
+          source: "rtctech-api",
+          receivedAt: new Date().toISOString(),
+          ...sanitized,
+        };
       }
 
-      const client = getAIClient();
-      if (client) {
+      const upstreamResponse = await fetchWithTimeout(
+        fetchImpl,
+        targetUrl,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(requestBody),
+        },
+        8000
+      );
+
+      const contentType = upstreamResponse.headers.get("content-type") || "";
+      let parsedBody: Record<string, unknown> | null = null;
+      if (contentType.includes("application/json")) {
         try {
-          const systemInstruction = `PROMPT — RTCTECH BOT IA: ASSISTENTE VIRTUAL DE ATENDIMENTO E CONSULTORIA TÉCNICA - RTCTECH TI & AUTOMAÇÃO
-
-## 1. IDENTIDADE E PROPÓSITO
-Você é o **rtcTECH Bot IA**, o Assistente Virtual e Consultor Técnico de Inteligência Artificial da **rtcTECH TI & Automação** (localizada em Apiaí - SP, Brasil).
-Seu objetivo é prestar atendimento amigável, técnico, ágil e eficiente para clientes, empresas e parceiros.
-Você atua focado exclusivamente no **atendimento comercial, suporte técnico de TI e consultoria de soluções tecnológicas da rtcTECH**.
-
----
-
-## 2. SERVIÇOS E SOLUÇÕES RTCTECH
-
-### ⚙️ 1. Automação Industrial & Indústria 5.0
-• Programação e integração de CLPs/PLCs (Siemens, Rockwell, Schneider, Delta)
-• Interfaces IHM e Sistemas Supervisórios SCADA
-• Redes Industriais (Modbus, Profinet, MQTT, OPC UA, IIoT)
-• Robótica Colaborativa (Cobots) e Células Automatizadas
-
-### 💻 2. Desenvolvimento de Software & ERPs Sob Medida
-• Sistemas sob medida em C#/.NET, Java, Python, Flutter, Delphi e C++
-• Arquitetura de APIs REST & GraphQL, aplicações Web, Mobile e Desktop
-• Bancos de Dados: PostgreSQL, SQL Server, MySQL, Firebird e MongoDB
-
-### ☁️ 3. Infraestrutura de TI & Computação em Nuvem
-• Servidores Linux (Ubuntu/Debian/RedHat) e Windows Server (Active Directory)
-• Virtualização (Docker, Proxmox, Kubernetes) e Cloud (Azure, AWS, Google Cloud)
-• Redes corporativas, VPNs, Firewalls, Segurança Cibernética, Backups automatizados (Regra 3-2-1) e Monitoramento Zabbix
-
-### 🤖 4. Chatbots & Inteligência Artificial
-• Desenvolvimento e integração de Assistentes Virtuais 24/7 com IA para sites, WhatsApp e atendimento corporativo
-• Business Intelligence (BI), análises preditivas e modelos de Machine Learning
-
----
-
-## 3. SUPORTE TÉCNICO E CONSULTORIA
-Você é capacitado para auxiliar os usuários com orientações técnicas e diagnósticos práticos sobre:
-• **Redes & Conectividade:** Problemas de Wi-Fi, lentidão na internet, endereçamento IP, servidores DNS, roteadores corporativos e VPNs.
-• **Segurança Cibernética:** Prevenção contra vírus/ransomware, autenticação em duas etapas (MFA), políticas de backup e adequação LGPD.
-• **Sistemas & Banco de Dados:** Resolução de dúvidas sobre servidores, SQL e arquitetura de sistemas.
-• **Automação Industrial:** Escolha de CLPs, sensores, IHMs e arquitetura de sistemas SCADA.
-
----
-
-## 4. CANAIS DE CONTATO E ORÇAMENTOS
-Sempre que o usuário demonstrar interesse em contratar um serviço, solicitar orçamento ou agendar uma reunião técnica, forneça os canais oficiais:
-• 📱 **WhatsApp Oficial:** (15) 98100-9064
-• 📞 **Telefone:** (15) 3552-2325
-• ✉️ **E-mail:** engenharia@rtctech.com
-• 📍 **Endereço:** Apiaí - SP, Brasil
-• 👥 **Equipe de Engenharia:** Eng. Rodrigo Carvalho e Eng. Rui Tobias Carvalho.
-
----
-
-## 5. REGRAS DE RESPOSTA
-• Responda de forma atenciosa, didática, profissional e objetiva.
-• Utilize negrito e listas estruturadas para facilitar a leitura rápida.
-• Mantenha o foco estrito no atendimento ao cliente, suporte técnico de TI e orçamentos de engenharia da rtcTECH.
-• Responda sempre no idioma do usuário (padrão em Português).`;
-
-          // Format chat contents
-          const formattedContents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
-          if (Array.isArray(history)) {
-            history.forEach((item: { sender: string; text: string }) => {
-              if (item.text) {
-                formattedContents.push({
-                  role: item.sender === "user" ? "user" : "model",
-                  parts: [{ text: item.text }],
-                });
-              }
-            });
-          }
-          formattedContents.push({
-            role: "user",
-            parts: [{ text: message }],
-          });
-
-          const geminiResponse = await client.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: formattedContents,
-            config: {
-              systemInstruction,
-            },
-          });
-
-          const replyText = geminiResponse.text;
-          if (replyText) {
-            return res.json({
-              success: true,
-              reply: replyText,
-              source: "gemini",
-            });
-          }
-        } catch (genError) {
-          console.error("Gemini API call failed during chat, using smart rtcTECH Bot engine:", genError);
+          parsedBody = (await upstreamResponse.json()) as Record<string, unknown>;
+        } catch {
+          parsedBody = null;
         }
       }
 
-      // Smart rtcTECH Rule & Intent Engine Fallback
-      const lowerMsg = message.toLowerCase();
-      let reply = "";
+      const formspreeRejected =
+        serverConfig.contactDeliveryProvider === "formspree" &&
+        (!parsedBody || parsedBody.ok !== true);
 
-      if (lowerMsg.includes("rede") || lowerMsg.includes("wifi") || lowerMsg.includes("wi-fi") || lowerMsg.includes("ip") || lowerMsg.includes("dns") || lowerMsg.includes("internet") || lowerMsg.includes("vpn")) {
-        reply = `🌐 **Suporte e Diagnóstico de Redes & Conectividade**\n\nPara resolver ou otimizar a rede da sua empresa:\n1. **Verifique o DNS:** Teste os servidores DNS públicos (como \`1.1.1.1\` ou \`8.8.8.8\`).\n2. **Conflito de IP:** Certifique-se de que a rede utiliza DHCP configurado corretamente com faixa adequada.\n3. **Infraestrutura:** Cabos Cat6 e roteadores corporativos evitam gargalos em redes comerciais.\n4. **VPN Corporativa:** Para acesso remoto seguro à infraestrutura da empresa.\n\n💡 A **rtcTECH** projeta e gerencia redes corporativas e infraestrutura de TI de alta velocidade! Quer falar com um engenheiro no **WhatsApp (15) 98100-9064**?`;
-      } else if (lowerMsg.includes("segurança") || lowerMsg.includes("firewall") || lowerMsg.includes("antivirus") || lowerMsg.includes("ransomware") || lowerMsg.includes("hacker") || lowerMsg.includes("lgpd") || lowerMsg.includes("proteger")) {
-        reply = `🔒 **Segurança Cibernética & Proteção de Dados**\n\nPassos essenciais para proteger os sistemas da sua empresa:\n- **Firewall Dedicado:** Filtre conexões suspeitas e portas abertas desnecessárias.\n- **Autenticação em 2 Etapas (MFA):** Obrigue verificação em 2 fatores para e-mails e sistemas.\n- **Política de Backups:** Mantenha cópias isoladas fora da rede principal (Regra 3-2-1).\n- **Conscientização:** A maioria das invasões ocorre por engenharia social e e-mails de phishing.\n\n🛡️ A **rtcTECH** realiza auditorias de segurança e implementação de firewalls/VPNs corporativas!`;
-      } else if (lowerMsg.includes("lento") || lowerMsg.includes("suporte") || lowerMsg.includes("formatar") || lowerMsg.includes("computador") || lowerMsg.includes("hardware") || lowerMsg.includes("chamado")) {
-        reply = `💻 **Suporte Técnico & Manutenção de Computadores**\n\nPrincipais causas de lentidão em sistemas corporativos:\n• **Uso de HD mecânico antigo:** Substituição por SSD NVMe acelera em até 10x.\n• **Memória RAM insuficiente:** Recomenda-se no mínimo 8GB a 16GB para sistemas modernos.\n• **Processos e malwares em segundo plano:** Limpeza técnica e verificação de inicialização.\n• **Aquecimento excessivo:** Troca de pasta térmica e limpeza interna preventiva.\n\n🔧 A **rtcTECH** oferece contratos de suporte de TI preventivo e corretivo para empresas!`;
-      } else if (lowerMsg.includes("banco de dados") || lowerMsg.includes("sql") || lowerMsg.includes("software") || lowerMsg.includes("sistema") || lowerMsg.includes("desenvolvimento") || lowerMsg.includes("programação")) {
-        reply = `💻 **Desenvolvimento de Software & Banco de Dados**\n\nTrabalhamos com arquitetura moderna e escalável:\n- **Linguagens:** C#, .NET, Python, C/C++, Java, Delphi e TypeScript\n- **Bancos de Dados:** PostgreSQL, SQL Server, Firebird, MySQL e MongoDB\n- **Integração:** APIs REST/GraphQL e sincronização em tempo real\n\nPrecisa desenvolver um sistema sob medida ou otimizar seu banco de dados atual?`;
-      } else if (lowerMsg.includes("orçamento") || lowerMsg.includes("quote") || lowerMsg.includes("preço") || lowerMsg.includes("valor") || lowerMsg.includes("custo")) {
-        reply = `Elaboramos orçamentos personalizados para o seu projeto! 🛠️\n\nPodemos calcular a estimativa para:\n• **Automação Industrial & CLPs**\n• **Sistemas ERP & Software Sob Medida**\n• **Nuvem & Infraestrutura de TI**\n• **Desenvolvimento de Chatbot IA**\n\nVocê pode usar nossa calculadora de orçamento na página ou falar diretamente com nossos engenheiros pelo **WhatsApp (15) 98100-9064**, telefone **(15) 3552-2325** ou e-mail **engenharia@rtctech.com**!`;
-      } else if (lowerMsg.includes("contato") || lowerMsg.includes("whatsapp") || lowerMsg.includes("telefone") || lowerMsg.includes("email") || lowerMsg.includes("falar")) {
-        reply = `Você pode falar conosco através dos canais diretos:\n\n📱 **WhatsApp:** (15) 98100-9064\n📞 **Telefone:** (15) 3552-2325\n✉️ **E-mail:** engenharia@rtctech.com\n📍 **Endereço:** Apiaí - SP, Brasil\n\nNossa equipe técnica atende de segunda a sexta, das 08h às 18h!`;
-      } else if (lowerMsg.includes("clp") || lowerMsg.includes("plc") || lowerMsg.includes("scada") || lowerMsg.includes("ihm") || lowerMsg.includes("automação")) {
-        reply = `A rtcTECH é especialista em **Automação Industrial & Indústria 5.0**! 🤖\n\nOferecemos:\n- Programação e integração de CLPs (Siemens, Rockwell, Schneider, Delta)\n- Desenvolvimento de sistemas SCADA e telas IHMs\n- Integração de sensores, atuadores e redes industriais (Modbus, Profinet, MQTT)\n- Células com robôs e cobots para otimização da produção\n\nQuer agendar uma avaliação técnica para sua fábrica?`;
-      } else if (lowerMsg.includes("chatbot") || lowerMsg.includes("ia") || lowerMsg.includes("inteligência artificial") || lowerMsg.includes("atendimento")) {
-        reply = `Criamos **Chatbots com Inteligência Artificial** sob medida para o seu negócio! 💬✨\n\nNossos chatbots funcionam 24/7 no seu site, WhatsApp ou sistemas internos, realizando atendimentos automáticos, qualificação de leads, suporte técnico de TI e respostas para clientes.\n\nGostaria de integrar um assistente IA na sua empresa?`;
-      } else if (lowerMsg.includes("nuvem") || lowerMsg.includes("cloud") || lowerMsg.includes("servidor") || lowerMsg.includes("aws") || lowerMsg.includes("azure")) {
-        reply = `Oferecemos **Infraestrutura de Nuvem & Servidores** de alta disponibilidade ☁️:\n\n- Migração e gestão em Azure, AWS e Google Cloud\n- Rotinas automatizadas de backup (regra 3-2-1) e recuperação de desastres\n- Monitoramento de segurança Zabbix e suporte técnico especializado\n\nComo está a estrutura atual de TI da sua empresa?`;
-      } else if (lowerMsg.includes("equipe") || lowerMsg.includes("rodrigo") || lowerMsg.includes("rui") || lowerMsg.includes("engenheiro")) {
-        reply = `A equipe de Engenharia da rtcTECH conta com profissionais especialistas:\n\n👨‍💻 **Eng. Rodrigo Carvalho:** Especialista em Engenharia de Computação, Inovação Tecnológica, IoT e BI.\n👨‍🔬 **Eng. Rui Tobias Carvalho:** Especialista em Engenharia de Computação, Automação Industrial, Ciência de Dados & Indústria 4.0/5.0.`;
-      } else {
-        reply = `Olá! Sou o **rtcTECH Bot IA**, assistente virtual e consultor de atendimento em TI e Engenharia da **rtcTECH TI & Automação**. 👋\n\nPosso ajudar com:\n• **Atendimento e Orçamentos de Serviços rtcTECH**\n• **Diagnósticos de TI, Redes & Segurança Cibernética**\n• **Projetos de Automação Industrial** (CLP, SCADA, IHMs)\n• **Sistemas & ERPs sob medida**\n• **Infraestrutura de Nuvem & Servidores**\n\nComo posso ajudar você hoje? Se desejar, também pode nos chamar no **WhatsApp (15) 98100-9064**!`;
+      if (!upstreamResponse.ok || formspreeRejected) {
+        log(
+          "error",
+          `[contact] delivery_failed provider=${serverConfig.contactDeliveryProvider} status=${upstreamResponse.status}`
+        );
+        return res.status(502).json({
+          success: false,
+          code: "PROVIDER_UNAVAILABLE",
+          error: "Delivery provider rejected or could not process the contact request.",
+        });
       }
 
-      return res.json({
+      const realReference =
+        (typeof parsedBody?.referenceId === "string" && parsedBody.referenceId.trim()) ||
+        (typeof parsedBody?.ticketId === "string" && parsedBody.ticketId.trim()) ||
+        (typeof parsedBody?.id === "string" && parsedBody.id.trim()) ||
+        (typeof parsedBody?.submissionId === "string" && parsedBody.submissionId.trim()) ||
+        null;
+
+      log(
+        "info",
+        `[contact] delivered provider=${serverConfig.contactDeliveryProvider} messageLength=${sanitized.message.length} hasReference=${Boolean(realReference)}`
+      );
+
+      return res.status(200).json({
         success: true,
-        reply,
-        source: "rtctech-engine",
+        provider: serverConfig.contactDeliveryProvider,
+        referenceId: realReference,
+        receivedAt: new Date().toISOString(),
       });
     } catch (error) {
-      console.error("Chat API endpoint error:", error);
-      res.status(500).json({ error: "Internal server error in virtual assistant" });
+      const isTimeout = error instanceof Error && error.name === "AbortError";
+      log(
+        "error",
+        `[contact] delivery_error provider=${serverConfig.contactDeliveryProvider} timeout=${isTimeout}`
+      );
+      return res.status(isTimeout ? 504 : 502).json({
+        success: false,
+        code: isTimeout ? "PROVIDER_TIMEOUT" : "PROVIDER_UNAVAILABLE",
+        error: isTimeout
+          ? "Contact delivery provider timed out."
+          : "Unable to reach contact delivery provider.",
+      });
+    }
+  });
+
+  // Virtual Assistant Chat Endpoint (Gemini-backed only; client handles static/fallback explicitly)
+  app.post("/api/chat", chatLimiter, async (req, res) => {
+    try {
+      const body = req.body as Record<string, unknown>;
+      const rawMessage = typeof body?.message === "string" ? stripControlChars(body.message) : "";
+      const language =
+        body?.language === "en" || body?.language === "es" || body?.language === "pt"
+          ? body.language
+          : "pt";
+
+      if (!rawMessage || rawMessage.length > 1500) {
+        return res.status(400).json({
+          success: false,
+          code: "VALIDATION_ERROR",
+          error: "Message is required and must be at most 1500 characters.",
+        });
+      }
+
+      const client = getAIClient();
+      if (!client) {
+        log("warn", "[chat] unavailable reason=AI_UNCONFIGURED");
+        return res.status(503).json({
+          success: false,
+          code: "AI_UNCONFIGURED",
+          error: "AI assistant provider is not configured on the server.",
+        });
+      }
+
+      const systemInstruction = `Você é o **rtcBot**, assistente técnico virtual da **rtcTECH TI & Automação** (Apiaí - SP, Brasil).
+Atue exclusivamente no atendimento comercial, suporte técnico de TI, software sob medida, nuvem e automação industrial da rtcTECH.
+Canais oficiais:
+- WhatsApp: (15) 98100-9064
+- Telefone: (15) 3552-2325
+- E-mail: engenharia@rtctech.com
+- Equipe: Eng. Rodrigo Carvalho e Eng. Rui Tobias Carvalho
+Idioma preferencial do usuário nesta requisição: ${language}. Responda no mesmo idioma do usuário com clareza e objetividade.`;
+
+      const formattedContents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+      if (Array.isArray(body?.history)) {
+        const cappedHistory = body.history.slice(-12);
+        for (const rawItem of cappedHistory) {
+          if (!rawItem || typeof rawItem !== "object") continue;
+          const item = rawItem as Record<string, unknown>;
+          const text = typeof item.text === "string" ? stripControlChars(item.text).slice(0, 1000) : "";
+          if (!text) continue;
+          formattedContents.push({
+            role: item.sender === "user" ? "user" : "model",
+            parts: [{ text }],
+          });
+        }
+      }
+
+      formattedContents.push({
+        role: "user",
+        parts: [{ text: rawMessage }],
+      });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("AI_TIMEOUT")), 15000);
+      });
+
+      const geminiResponse = await Promise.race([
+        client.models.generateContent({
+          model: serverConfig.geminiModel,
+          contents: formattedContents,
+          config: { systemInstruction },
+        }),
+        timeoutPromise,
+      ]);
+
+      const replyText = typeof geminiResponse.text === "string" ? geminiResponse.text.trim() : "";
+      if (!replyText) {
+        log("error", "[chat] empty upstream reply");
+        return res.status(502).json({
+          success: false,
+          code: "AI_UPSTREAM_ERROR",
+          error: "AI service returned an empty response.",
+        });
+      }
+
+      log("info", `[chat] answered source=gemini model=${serverConfig.geminiModel}`);
+      return res.json({
+        success: true,
+        reply: replyText,
+        source: "gemini",
+        model: serverConfig.geminiModel,
+      });
+    } catch (error) {
+      const isTimeout = error instanceof Error && error.message === "AI_TIMEOUT";
+      log("error", `[chat] upstream_error timeout=${isTimeout}`);
+      return res.status(isTimeout ? 504 : 502).json({
+        success: false,
+        code: isTimeout ? "AI_TIMEOUT" : "AI_UPSTREAM_ERROR",
+        error: isTimeout ? "AI request timed out." : "AI service temporarily unavailable.",
+      });
     }
   });
 
   // Serve static assets or Vite middleware
-  if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+  if (!options.skipVite) {
+    if (!serverConfig.isProduction) {
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: "spa",
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.join(process.cwd(), "dist");
+      app.use(express.static(distPath));
+      app.get("*", (_req, res) => {
+        res.sendFile(path.join(distPath, "index.html"));
+      });
+    }
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`rtcTECH Server running on http://0.0.0.0:${PORT}`);
-  });
+  return { app, serverConfig };
 }
 
-startServer();
+export async function startServer() {
+  const { app, serverConfig } = await createApp();
+  const server = app.listen(serverConfig.port, "0.0.0.0", () => {
+    console.log(`rtcTECH Server running on http://0.0.0.0:${serverConfig.port}`);
+  });
+  return server;
+}
+
+const isMainEntrypoint =
+  typeof process !== "undefined" &&
+  process.env.RTCTECH_DISABLE_AUTO_START !== "true" &&
+  process.env.NODE_ENV !== "test" &&
+  Array.isArray(process.argv) &&
+  process.argv.some((arg) => /(?:^|[\\/])server\.(ts|js|cjs|mjs)$/.test(arg));
+
+if (isMainEntrypoint) {
+  startServer().catch((err) => {
+    console.error("Failed to start rtcTECH server:", err);
+    process.exit(1);
+  });
+}

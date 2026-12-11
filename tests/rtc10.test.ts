@@ -1,0 +1,441 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { getClientConfig } from '../src/config/appConfig';
+import { loadServerConfig } from '../src/config/serverConfig';
+import { submitContactMessage, validateContactFields } from '../src/services/contactService';
+import { getLocalBotResponse, MAX_CHAT_MESSAGE_LENGTH, sendChatMessage } from '../src/services/chatService';
+import { translations } from '../src/components/LanguageContext';
+import { createApp, validateContactPayload } from '../server';
+
+const VALID_CONTACT_FIELDS = {
+  name: 'Eng. Teste rtcTECH',
+  email: 'cliente@empresa.com.br',
+  subject: 'Projeto de Automação Industrial',
+  message: 'Gostaria de solicitar um diagnóstico técnico para linha de produção com CLP.',
+  website: '',
+};
+
+function makeJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
+function makeHtmlResponse(html = '<!doctype html><html><body>404</body></html>', status = 200): Response {
+  return new Response(html, {
+    status,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+}
+
+async function startTestHttpServer(appOptions: Parameters<typeof createApp>[0]) {
+  const { app } = await createApp({ ...appOptions, skipVite: true });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  return {
+    baseUrl,
+    close: () => new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
+  };
+}
+
+test('RTC.1.4 Client Config: auto static mode on GitHub Pages and zero secrets exposed', () => {
+  const ghConfig = getClientConfig({}, { hostname: 'ruitobias-eng.github.io', protocol: 'https:' });
+  assert.equal(ghConfig.appMode, 'static');
+  assert.equal(ghConfig.contactProvider, 'none');
+  assert.equal(ghConfig.contactConfigured, false);
+
+  const formspreeConfig = getClientConfig(
+    { VITE_APP_MODE: 'static', VITE_CONTACT_PROVIDER: 'formspree', VITE_FORMSPREE_FORM_ID: 'xbldabcd' },
+    { hostname: 'ruitobias-eng.github.io', protocol: 'https:' }
+  );
+  assert.equal(formspreeConfig.contactProvider, 'formspree');
+  assert.equal(formspreeConfig.contactConfigured, true);
+
+  const missingFormspreeId = getClientConfig(
+    { VITE_APP_MODE: 'static', VITE_CONTACT_PROVIDER: 'formspree', VITE_FORMSPREE_FORM_ID: '' },
+    { hostname: 'ruitobias-eng.github.io', protocol: 'https:' }
+  );
+  assert.equal(missingFormspreeId.contactProvider, 'none');
+  assert.equal(missingFormspreeId.contactConfigured, false);
+  assert.ok(missingFormspreeId.configWarnings.length > 0);
+});
+
+test('RTC.1.4 & RTC.1.5 Server Config: model validation, deprecated model rejection, CORS parsing, no secrets leakage', () => {
+  const config = loadServerConfig({
+    PORT: '4000',
+    NODE_ENV: 'production',
+    GEMINI_API_KEY: 'mock-secret-key-not-used-live',
+    GEMINI_MODEL: 'gemini-1.5-pro',
+    ALLOWED_ORIGINS: 'https://ruitobias-eng.github.io,https://rtctech.com,*',
+    CONTACT_DELIVERY_PROVIDER: 'webhook',
+    CONTACT_WEBHOOK_URL: 'http://127.0.0.1:8080/hook',
+  });
+
+  assert.equal(config.port, 4000);
+  assert.equal(config.geminiModel, 'gemini-4-hydrogen');
+  assert.deepEqual(config.allowedOrigins, ['https://ruitobias-eng.github.io', 'https://rtctech.com']);
+  assert.equal(config.contactDeliveryProvider, 'none'); // private loopback blocked in production
+  assert.equal(config.contactDeliveryConfigured, false);
+  assert.ok(config.warnings.length >= 3);
+
+  const appConfigSource = fs.readFileSync(path.join(process.cwd(), 'src/config/appConfig.ts'), 'utf-8');
+  assert.equal(appConfigSource.includes('GEMINI_API_KEY'), false);
+});
+
+test('RTC.1.1 Case 1: Contato enviado com sucesso (API & Formspree mocks, real referenceId only)', async () => {
+  const apiConfig = getClientConfig({ VITE_APP_MODE: 'fullstack', VITE_CONTACT_PROVIDER: 'api' });
+  const apiResult = await submitContactMessage(VALID_CONTACT_FIELDS, apiConfig, {
+    fetchImpl: async () => makeJsonResponse({ success: true, referenceId: 'REAL-REF-9001' }),
+  });
+  assert.deepEqual(apiResult, { ok: true, provider: 'api', referenceId: 'REAL-REF-9001' });
+
+  const formspreeConfig = getClientConfig({
+    VITE_APP_MODE: 'static',
+    VITE_CONTACT_PROVIDER: 'formspree',
+    VITE_FORMSPREE_FORM_ID: 'mxyz1234',
+  });
+  const fsResult = await submitContactMessage(VALID_CONTACT_FIELDS, formspreeConfig, {
+    fetchImpl: async () => makeJsonResponse({ ok: true }),
+  });
+  assert.deepEqual(fsResult, { ok: true, provider: 'formspree', referenceId: null });
+});
+
+test('RTC.1.1 Cases 2-11: No false success on unavailable, HTML, 404, 500, timeout, network error, invalid JSON, unconfigured, invalid fields, duplicate submit', async () => {
+  const apiConfig = getClientConfig({ VITE_APP_MODE: 'fullstack', VITE_CONTACT_PROVIDER: 'api' });
+  const inputSnapshot = { ...VALID_CONTACT_FIELDS };
+
+  // 2. API indisponível (503)
+  const res503 = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () => makeJsonResponse({ success: false, code: 'PROVIDER_UNCONFIGURED' }, 503),
+  });
+  assert.equal(res503.ok, false);
+  assert.equal(res503.code, 'UNCONFIGURED');
+
+  // 3. Resposta HTML inesperada
+  const resHtml = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () => makeHtmlResponse('<html>SPA</html>', 200),
+  });
+  assert.equal(resHtml.ok, false);
+  assert.equal(resHtml.code, 'UNEXPECTED_HTML');
+
+  // 4. Erro HTTP 404
+  const res404 = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () => makeHtmlResponse('Not found', 404),
+  });
+  assert.equal(res404.ok, false);
+  assert.equal(res404.code, 'HTTP_404');
+
+  // 5. Erro HTTP 500
+  const res500 = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () => makeJsonResponse({ success: false, error: 'Down' }, 500),
+  });
+  assert.equal(res500.ok, false);
+  assert.equal(res500.code, 'HTTP_500');
+
+  // 6. Timeout
+  const resTimeout = await submitContactMessage(inputSnapshot, apiConfig, {
+    timeoutMs: 25,
+    fetchImpl: (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      }),
+  });
+  assert.equal(resTimeout.ok, false);
+  assert.equal(resTimeout.code, 'TIMEOUT');
+
+  // 7. Falha de rede
+  const resNetwork = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  assert.equal(resNetwork.ok, false);
+  assert.equal(resNetwork.code, 'NETWORK_ERROR');
+
+  // 8. Resposta JSON inválida
+  const resBadJson = await submitContactMessage(inputSnapshot, apiConfig, {
+    fetchImpl: async () =>
+      new Response('{invalid json', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+  });
+  assert.equal(resBadJson.ok, false);
+  assert.equal(resBadJson.code, 'INVALID_JSON');
+
+  // 9. Provedor não configurado (zero network calls)
+  let fetchCalled = false;
+  const noneConfig = getClientConfig({ VITE_APP_MODE: 'static', VITE_CONTACT_PROVIDER: 'none' });
+  const resUnconfigured = await submitContactMessage(inputSnapshot, noneConfig, {
+    fetchImpl: async () => {
+      fetchCalled = true;
+      return makeJsonResponse({ success: true });
+    },
+  });
+  assert.equal(resUnconfigured.ok, false);
+  assert.equal(resUnconfigured.code, 'UNCONFIGURED');
+  assert.equal(fetchCalled, false);
+
+  // 10. Campos inválidos
+  const invalidValidation = validateContactFields({
+    name: 'A',
+    email: 'invalid-email',
+    subject: 'X',
+    message: 'curta',
+  });
+  assert.equal(invalidValidation.valid, false);
+  assert.equal(invalidValidation.fieldErrors.name, 'VALIDATION_NAME');
+  assert.equal(invalidValidation.fieldErrors.email, 'VALIDATION_EMAIL');
+  assert.equal(invalidValidation.fieldErrors.subject, 'VALIDATION_SUBJECT');
+  assert.equal(invalidValidation.fieldErrors.message, 'VALIDATION_MESSAGE');
+
+  // 11. Envio duplicado
+  const resDuplicate = await submitContactMessage(inputSnapshot, apiConfig, { inFlight: true });
+  assert.equal(resDuplicate.ok, false);
+  assert.equal(resDuplicate.code, 'DUPLICATE_IN_FLIGHT');
+
+  // 12. Preservação dos campos após falha
+  assert.deepEqual(inputSnapshot, VALID_CONTACT_FIELDS);
+  const contactSource = fs.readFileSync(path.join(process.cwd(), 'src/components/ContactSection.tsx'), 'utf-8');
+  assert.match(contactSource, /if\s*\(isContactFailure\(result\)\)\s*\{[\s\S]*return;[\s\S]*\}[\s\S]*setIsSubmitted\(true\)/);
+});
+
+test('RTC.1.2 & RTC.1.5 Backend /api/contact, /api/chat, /api/health, CORS, rate limit & PII-free logs', async () => {
+  const logs: string[] = [];
+  const serverConfig = loadServerConfig({
+    NODE_ENV: 'development',
+    PORT: '3000',
+    GEMINI_API_KEY: 'mock-test-key',
+    GEMINI_MODEL: 'gemini-4-hydrogen',
+    ALLOWED_ORIGINS: 'https://allowed.rtctech.com',
+    CONTACT_DELIVERY_PROVIDER: 'webhook',
+    CONTACT_WEBHOOK_URL: 'https://hook.example.test/contact',
+    RATE_LIMIT_CONTACT_MAX: '2',
+  });
+
+  const { baseUrl, close } = await startTestHttpServer({
+    serverConfig,
+    log: (_lvl, msg) => logs.push(msg),
+    fetchImpl: async (url) => {
+      assert.equal(String(url), 'https://hook.example.test/contact');
+      return makeJsonResponse({ ok: true, referenceId: 'WH-8842' }, 200);
+    },
+    aiClient: {
+      models: {
+        generateContent: async (params) => {
+          assert.equal(params.model, 'gemini-4-hydrogen');
+          return { text: 'Resposta simulada em modo fullstack de teste.' };
+        },
+      },
+    },
+  });
+
+  try {
+    // Health endpoint honest capabilities (no fake cloud_nodes/security_shield)
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = (await healthRes.json()) as Record<string, unknown>;
+    assert.equal(healthJson.status, 'ok');
+    assert.equal('services' in healthJson, false);
+    assert.deepEqual(healthJson.capabilities, {
+      geminiConfigured: true,
+      geminiModel: 'gemini-4-hydrogen',
+      contactDeliveryProvider: 'webhook',
+      contactConfigured: true,
+    });
+
+    // CORS enforcement
+    const blockedCors = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(blockedCors.status, 403);
+
+    const allowedCors = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://allowed.rtctech.com' },
+    });
+    assert.equal(allowedCors.status, 200);
+    assert.equal(allowedCors.headers.get('access-control-allow-origin'), 'https://allowed.rtctech.com');
+
+    // Validation & spam check
+    const spamPayload = validateContactPayload({ ...VALID_CONTACT_FIELDS, website: 'http://spam.example' });
+    assert.equal(spamPayload.valid, false);
+    assert.equal(spamPayload.code, 'SPAM_DETECTED');
+
+    // Valid contact delivery (1st hit)
+    const contactRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(VALID_CONTACT_FIELDS),
+    });
+    assert.equal(contactRes.status, 200);
+    const contactJson = (await contactRes.json()) as Record<string, unknown>;
+    assert.equal(contactJson.success, true);
+    assert.equal(contactJson.referenceId, 'WH-8842');
+    assert.equal(JSON.stringify(contactJson).includes('4 business hours'), false);
+
+    // Ensure logs contain ZERO PII (name, email, message)
+    const joinedLogs = logs.join('\n');
+    assert.equal(joinedLogs.includes(VALID_CONTACT_FIELDS.email), false);
+    assert.equal(joinedLogs.includes(VALID_CONTACT_FIELDS.name), false);
+    assert.equal(joinedLogs.includes(VALID_CONTACT_FIELDS.message), false);
+
+    // Invalid field count & Rate limit trigger (2nd invalid hit consumes quota, 3rd returns 429)
+    const badContactRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'A', email: 'bad', message: 'short' }),
+    });
+    assert.equal(badContactRes.status, 400);
+
+    const rateLimitedRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(VALID_CONTACT_FIELDS),
+    });
+    assert.equal(rateLimitedRes.status, 429);
+
+    // Fullstack /api/chat with mocked AI client
+    const chatRes = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Preciso de CLP Siemens',
+        language: 'pt',
+        history: [{ sender: 'user', text: 'Olá' }],
+      }),
+    });
+    assert.equal(chatRes.status, 200);
+    const chatJson = (await chatRes.json()) as Record<string, unknown>;
+    assert.equal(chatJson.success, true);
+    assert.equal(chatJson.source, 'gemini');
+    assert.equal(chatJson.model, 'gemini-4-hydrogen');
+  } finally {
+    await close();
+  }
+});
+
+test('RTC.1.2 Backend /api/contact returns 503 when delivery provider is unconfigured', async () => {
+  const unconfigured = loadServerConfig({
+    NODE_ENV: 'production',
+    CONTACT_DELIVERY_PROVIDER: 'none',
+  });
+  const { baseUrl, close } = await startTestHttpServer({ serverConfig: unconfigured });
+  try {
+    const res = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(VALID_CONTACT_FIELDS),
+    });
+    assert.equal(res.status, 503);
+    const data = (await res.json()) as Record<string, unknown>;
+    assert.equal(data.success, false);
+    assert.equal(data.code, 'PROVIDER_UNCONFIGURED');
+  } finally {
+    await close();
+  }
+});
+
+test('RTC.1.3 Cases 13-15: rtcBot static (zero fetch), fullstack, and explicit fallback', async () => {
+  // 13. Static mode: zero fetch calls, local automated engine
+  let calledInStatic = false;
+  const staticConfig = getClientConfig({ VITE_APP_MODE: 'static' });
+  const staticReply = await sendChatMessage('Preciso de automação CLP e SCADA', [], 'pt', staticConfig, {
+    fetchImpl: async () => {
+      calledInStatic = true;
+      return makeJsonResponse({ success: true, reply: 'unexpected' });
+    },
+  });
+  assert.equal(calledInStatic, false);
+  assert.equal(staticReply.source, 'local-static');
+  assert.equal(staticReply.fallbackUsed, false);
+  assert.match(staticReply.reply, /SCADA|CLP/i);
+  assert.equal(/gemini/i.test(staticReply.reply), false);
+
+  // 14. Fullstack mode success with configurable VITE_API_BASE_URL
+  const fullstackConfig = getClientConfig({
+    VITE_APP_MODE: 'fullstack',
+    VITE_API_BASE_URL: 'https://api.rtctech.test',
+  });
+  let requestedUrl = '';
+  const serverReply = await sendChatMessage('Olá rtcBot', [], 'pt', fullstackConfig, {
+    fetchImpl: async (url) => {
+      requestedUrl = String(url);
+      return makeJsonResponse({ success: true, reply: 'Resposta oficial do servidor.' });
+    },
+  });
+  assert.equal(requestedUrl, 'https://api.rtctech.test/api/chat');
+  assert.equal(serverReply.source, 'server-ai');
+  assert.equal(serverReply.fallbackUsed, false);
+  assert.equal(serverReply.reply, 'Resposta oficial do servidor.');
+
+  // 15. Fullstack fallback on server error, invalid JSON, timeout, and overlong message
+  const fallbackUnavailable = await sendChatMessage('Firewall e LGPD', [], 'pt', fullstackConfig, {
+    fetchImpl: async () => makeJsonResponse({ success: false, error: 'AI_UNCONFIGURED' }, 503),
+  });
+  assert.equal(fallbackUnavailable.source, 'local-fallback');
+  assert.equal(fallbackUnavailable.fallbackUsed, true);
+  assert.equal(fallbackUnavailable.errorCode, 'UNAVAILABLE');
+  assert.match(fallbackUnavailable.reply, /Firewall/i);
+
+  const fallbackTimeout = await sendChatMessage('Cloud AWS', [], 'en', fullstackConfig, {
+    timeoutMs: 20,
+    fetchImpl: (_u, init) =>
+      new Promise<Response>((_res, rej) => {
+        init?.signal?.addEventListener('abort', () => {
+          const e = new Error('Timeout');
+          e.name = 'AbortError';
+          rej(e);
+        });
+      }),
+  });
+  assert.equal(fallbackTimeout.source, 'local-fallback');
+  assert.equal(fallbackTimeout.fallbackUsed, true);
+  assert.equal(fallbackTimeout.errorCode, 'TIMEOUT');
+
+  const tooLong = await sendChatMessage('x'.repeat(MAX_CHAT_MESSAGE_LENGTH + 10), [], 'pt', fullstackConfig);
+  assert.equal(tooLong.errorCode, 'MESSAGE_TOO_LONG');
+  assert.equal(tooLong.fallbackUsed, true);
+});
+
+test('RTC.1.6 Case 16: PT-BR, EN, and ES i18n completeness for Contact & rtcBot', () => {
+  const langs: Array<'pt' | 'en' | 'es'> = ['pt', 'en', 'es'];
+  const baseContactKeys = Object.keys(translations.pt.contact.form).sort();
+  const baseErrorKeys = Object.keys(translations.pt.contact.form.errors).sort();
+  const baseChatKeys = Object.keys(translations.pt.chat).sort();
+
+  for (const lang of langs) {
+    assert.deepEqual(Object.keys(translations[lang].contact.form).sort(), baseContactKeys);
+    assert.deepEqual(Object.keys(translations[lang].contact.form.errors).sort(), baseErrorKeys);
+    assert.deepEqual(Object.keys(translations[lang].chat).sort(), baseChatKeys);
+    assert.equal(translations[lang].chat.suggestions.length, 6);
+
+    const localNet = getLocalBotResponse('wifi dns', lang);
+    assert.ok(localNet.length > 40);
+  }
+});
+
+test('Case 17 & RTC.1.5 Config hygiene: ThemeContext light/dark/system, vite allowedHosts strict, and CJS build safety', () => {
+  const themeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ThemeContext.tsx'), 'utf-8');
+  assert.match(themeSrc, /THEME_STORAGE_KEY\s*=\s*"rtctech-theme"/);
+  assert.match(themeSrc, /prefers-color-scheme: dark/);
+  assert.match(themeSrc, /toggleTheme/);
+
+  const viteSrc = fs.readFileSync(path.join(process.cwd(), 'vite.config.ts'), 'utf-8');
+  assert.equal(viteSrc.includes('allowedHosts: true'), false);
+  assert.match(viteSrc, /buildAllowedHosts/);
+
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf-8');
+  assert.equal(serverSrc.includes('import.meta.url'), false);
+  assert.equal(serverSrc.includes('fileURLToPath'), false);
+});
