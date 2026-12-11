@@ -51,12 +51,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenContact, onOpenCalculator,
           {/* Brand Logo */}
           <a href="#" className="flex items-center gap-3 group focus:outline-none">
             <img
-              src="/assets/aistudio/logo_ef4a1549.webp"
+              src="./assets/aistudio/logo_ef4a1549.webp"
               alt="RTC Tech - TI e Automação"
               className="w-10 h-10 rounded-full object-cover border-2 border-yellow-400 shadow-md group-hover:scale-105 transition-transform block dark:hidden"
             />
             <img
-              src="/assets/aistudio/logo_acc5f123.jpg"
+              src="./assets/aistudio/logo_acc5f123.jpg"
               alt="RTC Tech - TI e Automação"
               className="w-10 h-10 rounded-full object-cover border-2 border-yellow-400 shadow-md group-hover:scale-105 transition-transform hidden dark:block"
             />

@@ -127,8 +127,8 @@ export const translations = {
           description: 'Plataforma web completa para criação de artes personalizadas com editor Canvas 2D, geração com IA, modelos editáveis em camadas e visualização em Mockup 3D realista em tempo real.',
           result: '2D + Mockup 3D 360°',
           url: 'https://sublimation.web.app',
-          imageLight: '/assets/aistudio/image_473a382c.png',
-          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+          imageLight: './assets/aistudio/image_473a382c.png',
+          imageDark: './assets/aistudio/image_77fb8c7f.png'
         },
         {
           title: 'Automação de Linha de Produção',
@@ -194,7 +194,7 @@ export const translations = {
       companyList: ['Equipe', 'Contato'],
       contactTitle: 'Contato',
       backToTop: 'Voltar ao topo',
-      rights: '© 2026 rtcTECH TI e Automação. Todos os direitos reservados.'
+      rights: '© 2027 rtcTECH TI e Automação. Todos os direitos reservados.'
     }
   },
   en: {
@@ -321,8 +321,8 @@ export const translations = {
           description: 'Full-featured web platform for custom print design featuring a 2D Canvas editor, AI-assisted creation, layered templates, and real-time realistic 3D Mockup preview.',
           result: '2D + 360° 3D Mockup',
           url: 'https://sublimation.web.app',
-          imageLight: '/assets/aistudio/image_473a382c.png',
-          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+          imageLight: './assets/aistudio/image_473a382c.png',
+          imageDark: './assets/aistudio/image_77fb8c7f.png'
         },
         {
           title: 'Production Line Automation',
@@ -388,7 +388,7 @@ export const translations = {
       companyList: ['Team', 'Contact'],
       contactTitle: 'Contact',
       backToTop: 'Back to top',
-      rights: '© 2026 rtcTECH TI e Automação. All rights reserved.'
+      rights: '© 2027 rtcTECH TI e Automação. All rights reserved.'
     }
   },
   es: {
@@ -515,8 +515,8 @@ export const translations = {
           description: 'Plataforma web completa para diseño de artes personalizadas con editor Canvas 2D, creación asistida por IA, plantillas editables por capas y vista previa en Mockup 3D realista en tiempo real.',
           result: '2D + Mockup 3D 360°',
           url: 'https://sublimation.web.app',
-          imageLight: '/assets/aistudio/image_473a382c.png',
-          imageDark: '/assets/aistudio/image_77fb8c7f.png'
+          imageLight: './assets/aistudio/image_473a382c.png',
+          imageDark: './assets/aistudio/image_77fb8c7f.png'
         },
         {
           title: 'Automatización de Línea de Producción',
@@ -582,7 +582,7 @@ export const translations = {
       companyList: ['Equipo', 'Contacto'],
       contactTitle: 'Contacto',
       backToTop: 'Volver arriba',
-      rights: '© 2026 rtcTECH TI e Automação. Todos los derechos reservados.'
+      rights: '© 2027 rtcTECH TI e Automação. Todos los derechos reservados.'
     }
   }
 };

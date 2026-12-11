@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { MessageSquare, X, Send, Bot, User, Sparkles, PhoneCall, RefreshCw, ChevronDown, CheckCheck } from "lucide-react";
-import assistantAvatar from "@/assets/images/rtctech_service_chatbot_1796941030439.jpg";
+import { X, Send, Sparkles, PhoneCall, RefreshCw } from "lucide-react";
+
+const ASSISTANT_AVATAR = "./assets/aistudio/BIbol01_1a10ea99.jpg";
 
 interface Message {
   id: string;
@@ -167,9 +168,9 @@ export default function VirtualAssistantChat() {
         >
           <div className="relative">
             <img
-              src={assistantAvatar}
-              alt="rtcTECH Bot Virtual Assistant"
-              className="w-12 h-12 rounded-full object-cover border border-yellow-400/80 shadow-md"
+              src={ASSISTANT_AVATAR}
+              alt="rtcBot Virtual Assistant"
+              className="w-12 h-12 rounded-full object-cover object-top border border-yellow-400/80 shadow-md bg-amber-50"
               referrerPolicy="no-referrer"
             />
             <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-slate-900 rounded-full animate-pulse" />
@@ -177,7 +178,7 @@ export default function VirtualAssistantChat() {
 
           <div className="flex flex-col text-left">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-yellow-400 tracking-wide uppercase">rtcTECH Bot IA</span>
+              <span className="text-xs font-bold text-yellow-400 tracking-wide uppercase">rtcBot IA</span>
               <Sparkles className="w-3 h-3 text-yellow-400 animate-spin" style={{ animationDuration: "3s" }} />
             </div>
             <span className="text-xs font-semibold text-slate-200">Atendimento 24/7</span>
@@ -199,9 +200,9 @@ export default function VirtualAssistantChat() {
             <div className="flex items-center gap-3">
               <div className="relative">
                 <img
-                  src={assistantAvatar}
-                  alt="rtcTECH Bot Avatar"
-                  className="w-10 h-10 rounded-full object-cover border-2 border-yellow-400 shadow-md"
+                  src={ASSISTANT_AVATAR}
+                  alt="rtcBot Avatar"
+                  className="w-10 h-10 rounded-full object-cover object-top border-2 border-yellow-400 shadow-md bg-amber-50"
                   referrerPolicy="no-referrer"
                 />
                 <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-slate-900 rounded-full" />
@@ -209,9 +210,9 @@ export default function VirtualAssistantChat() {
 
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="font-bold text-sm text-white">rtcTECH Bot</h3>
+                  <h3 className="font-bold text-sm text-white">rtcBot</h3>
                   <span className="text-[10px] bg-yellow-400/20 text-yellow-400 border border-yellow-400/30 px-1.5 py-0.5 rounded font-mono font-medium">
-                    rtcTECH Bot IA
+                    rtcTECH IA
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
@@ -257,9 +258,12 @@ export default function VirtualAssistantChat() {
                 }`}
               >
                 {msg.sender === "bot" && (
-                  <div className="w-7 h-7 rounded-full bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center shrink-0 mt-0.5">
-                    <Bot className="w-4 h-4 text-yellow-400" />
-                  </div>
+                  <img
+                    src={ASSISTANT_AVATAR}
+                    alt="rtcBot"
+                    className="w-7 h-7 rounded-full object-cover object-top border border-yellow-400/50 shrink-0 mt-0.5 bg-amber-50"
+                    referrerPolicy="no-referrer"
+                  />
                 )}
 
                 <div>
@@ -285,16 +289,19 @@ export default function VirtualAssistantChat() {
 
             {isLoading && (
               <div className="flex gap-2.5 mr-auto max-w-[80%]">
-                <div className="w-7 h-7 rounded-full bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center shrink-0">
-                  <Bot className="w-4 h-4 text-yellow-400 animate-pulse" />
-                </div>
+                <img
+                  src={ASSISTANT_AVATAR}
+                  alt="rtcBot"
+                  className="w-7 h-7 rounded-full object-cover object-top border border-yellow-400/50 shrink-0 animate-pulse bg-amber-50"
+                  referrerPolicy="no-referrer"
+                />
                 <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl rounded-bl-xs text-slate-400 text-xs flex items-center gap-2">
                   <div className="flex gap-1">
                     <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
                     <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
                     <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
                   </div>
-                  <span>rtcTECH Bot digitando...</span>
+                  <span>rtcBot digitando...</span>
                 </div>
               </div>
             )}

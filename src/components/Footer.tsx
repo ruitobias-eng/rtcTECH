@@ -25,12 +25,12 @@ export default function Footer() {
               onClick={scrollToTop}
             >
               <img
-                src="/assets/aistudio/logo_ef4a1549.webp"
+                src="./assets/aistudio/logo_ef4a1549.webp"
                 alt="rtcTECH - TI e Automação"
                 className="w-12 h-12 rounded-full object-cover border-2 border-yellow-400 shadow-lg group-hover:scale-105 transition-transform block dark:hidden"
               />
               <img
-                src="/assets/aistudio/logo_acc5f123.jpg"
+                src="./assets/aistudio/logo_acc5f123.jpg"
                 alt="rtcTECH - TI e Automação"
                 className="w-12 h-12 rounded-full object-cover border-2 border-yellow-400 shadow-lg group-hover:scale-105 transition-transform hidden dark:block"
               />

@@ -1,140 +1,149 @@
 # rtcTECH — TI & Automação
 
-Site oficial e plataforma web da **rtcTECH TI e Automação**, especializada em soluções tecnológicas integradas para a indústria, empresas e sistemas computacionais.
+Plataforma web oficial da **rtcTECH TI e Automação**, especializada em soluções integradas de engenharia, automação industrial, sistemas corporativos, computação em nuvem e inteligência artificial.
 
-> 🔗 **Acesse o site online:** [www.rtctech.com](https://www.rtctech.com)
+> 🔗 **Website:** [www.rtctech.com](https://www.rtctech.com) &nbsp;|&nbsp; 🎨 **Caso em Destaque:** [SublimStudio](https://sublimation.web.app)
 
-[![Website](https://img.shields.io/badge/Website-Online-brightgreen?style=flat-square&logo=github)](https://www.rtctech.com)
-[![Vite](https://img.shields.io/badge/Vite-5.0-blueviolet?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-4-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
 
 ---
 
-## Sobre a dbti
+## Sobre a rtcTECH
 
-A **dbti** combina engenharia de alta performance com inovação digital para transformar processos industriais e corporativos. Atuamos na interseção entre a **Indústria 4.0 e a Indústria 5.0**, priorizando a eficiência tecnológica com foco humano e sustentável.
+A **rtcTECH** une engenharia de alta performance e inovação digital para transformar processos industriais e corporativos. Atuamos na transição entre a **Indústria 4.0 e a Indústria 5.0**, combinando automação avançada, inteligência artificial e arquitetura de sistemas com foco humano, eficiência e sustentabilidade.
+
+### Destaques da Aplicação Web
+- **Identidade Visual Linear:** Ilustrações em desenho linear técnico (estilo CAD/blueprint) na seção principal e nos cards de serviços.
+- **Temas Claro e Escuro:** Alternância completa de tema com adaptação automática dos visuais da marca e das capturas em destaque.
+- **Multilíngue (PT / EN / ES):** Suporte completo em Português, Inglês e Espanhol via `LanguageContext`.
+- **Casos de Sucesso com Destaque:** Exibição solo em destaque do **SublimStudio** (`sublimation.web.app`) no topo, seguido pelos casos de automação industrial e predial.
+- **rtcBot IA:** Assistente virtual flutuante integrado ao servidor Express + `@google/genai` com fallback inteligente e redirecionamento para WhatsApp.
 
 ---
 
 ## 🛠️ Áreas de Atuação & Serviços
 
-### ⚙️ 1. Automação Industrial & Indústria 5.0
-* Programação e integração de **CLPs/PLCs** (Siemens, Rockwell Automation, Schneider, Delta)
-* Sistemas de Supervisão **SCADA** e interfaces **IHMs**
-* Protocolos industriais: **OPC UA, Modbus, MQTT, Profinet, IIoT**
-* Robótica colaborativa (**Cobots**) e células automatizadas
+1. **Automação Industrial:** Projetos com CLPs/PLCs, IHMs, SCADA e integração de sensores e atuadores (Modbus, Profinet, MQTT, OPC UA).
+2. **AI Chatbot:** Assistentes virtuais com IA para atendimento 24/7, escalável e multilíngue.
+3. **Infraestrutura Cloud:** Administração de servidores Linux/Windows, computação em nuvem (AWS, Azure, Google Cloud), backups e segurança.
+4. **Ciência de Dados:** Análise de dados, Machine Learning e inteligência aplicada à otimização de processos.
+5. **Sistemas ERP:** Desenvolvimento de software sob medida em C, C++, Java, .NET, Python e integração de APIs.
+6. **App Delivery:** Aplicativos mobile para delivery e logística com rastreamento em tempo real.
 
-### 💻 2. Desenvolvimento de Sistemas & ERPs
-* Sistemas personalizados em **.NET 6/7/8, Python, C/C++, Java, Node.js e Delphi**
-* Arquitetura de APIs REST & GraphQL
-* Integração de bancos de dados: **PostgreSQL, Firebird, MongoDB, SQL Server**
-* Aplicações Desktop (**Electron**) e Mobile (**Flutter / React Native**)
+---
 
-### ☁️ 3. Infraestrutura de Nuvem & TI
-* Administração de servidores Linux e Windows Server
-* Computação em Nuvem em **AWS, Microsoft Azure e Google Cloud Platform (GCP)**
-* Virtualização com **Docker, Kubernetes e Proxmox**
-* Monitoramento e observabilidade com **Zabbix & Prometheus**
-* Rotinas automatizadas de backup e cibersegurança
+## 🏆 Casos de Sucesso
 
-### 🤖 4. Ciência de Dados & Machine Learning
-* Análise preditiva e Business Intelligence (BI)
-* Desenvolvimento de modelos de IA com **Scikit-learn, TensorFlow e PyTorch**
-* Processamento de dados industriais com **Pandas, NumPy, Seaborn e Jupyter**
+### Em Destaque
+- **SublimStudio (`sublimation.web.app`)** — Estúdio web 2D/3D para sublimação com editor Canvas 2D, geração assistida por IA, modelos editáveis em camadas e visualização em Mockup 3D realista 360° em tempo real (com prévia adaptativa para tema claro e escuro).
 
-### 💬 5. Chatbots & Assistentes Virtuais com IA
-* Atendimento automatizado 24/7 com inteligência artificial conversacional
-* Integração no site, WhatsApp e sistemas corporativos internos
-
-### 🎓 6. Educação Técnica & Treinamentos
-* Capacitação de profissionais em tecnologia, IoT (ESP32/Arduino), DevOps e Automação
+### Projetos Industriais & Prediais
+- **Automação de Linha de Produção** *(Indústria Alimentícia)* — `+30% produtividade`
+- **Sistema de Controle de Água** *(Estação de Tratamento)* — `-25% energia`
+- **Automação Predial Inteligente** *(Edifício Comercial)* — `-40% consumo`
 
 ---
 
 ## 👥 Equipe Técnica
 
-| Integrante | Especialidade & Atuação |
-| :--- | :--- |
-| **Rui Tobias Carvalho** | Engenharia de Computação • Ciência de Dados • Automação Industrial & Indústria 4.0/5.0 |
-| **Rodrigo Carvalho** | Engenharia • Inovação Tecnológica • IoT & Business Intelligence (BI) |
+- **Engenheiro de Automação** — Automação Industrial | CLPs | SCADA | Indústria 4.0
+- **Engenheiro de Computação** — Engenharia | Inovação Tecnológica | IoT & BI
+- **Engenheiro Elétrico** — Engenharia Elétrica | Sistemas Elétricos | Automação
+- **Analista de Infraestrutura** — TI | Infraestrutura | Cloud | Cibersegurança
 
 ---
 
-## 🧱 Projetos Realizados
+## 🤖 rtcBot — Assistente Virtual
 
-* **Linha de Produção Automatizada** — Indústria Alimentícia (Aumento de +30% na produtividade com CLPs e SCADA)
-* **Sistema de Controle de Água** — Estação de Tratamento (Redução de 25% no consumo energético)
-* **Automação Predial Inteligente (BMS)** — Edifício Comercial (Economia de 40% na gestão energética)
-
----
-
-## dbtiBot — Assistente Virtual Inteligente
-
-O projeto conta com o **dbtiBot**, um assistente virtual com IA integrado em tempo real no site:
-* Responde dúvidas sobre serviços, tecnologias e engenharia
-* Fornece informações sobre contatos e localização
-* Encaminha orçamentos e solicitações diretas para o WhatsApp da equipe
+O **rtcBot** oferece suporte técnico e comercial diretamente no site:
+- Endpoint backend `POST /api/chat` integrado ao SDK `@google/genai` (Gemini)
+- Motor de respostas inteligente local como fallback automático quando offline ou sem chave configurada
+- Sugestões rápidas de diagnóstico (redes, segurança cibernética, automação, orçamentos) e integração direta com o WhatsApp da equipe
 
 ---
 
-## 🚀 Tecnologias e Dependências
+## 🚀 Stack & Estrutura do Projeto
 
-* **Core:** React 18, TypeScript, Vite.js
-* **Estilização:** Tailwind CSS, Lucide React Icons, Framer Motion
-* **Backend Dev/Server:** Express, Node.js, `@google/genai` (SDK Gemini)
-* **Deploy:** Compatível com GitHub Pages (Build estático) e Cloud Run/Vite Server
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Framer Motion, Lucide React
+- **Backend:** Node.js 22, Express (`server.ts`), `@google/genai`, `dotenv`, `tsx`
+- **Principais diretórios:**
+  - `src/components/` — Seções da landing page (`Hero`, `Services`, `IndustryComparison`, `Team`, `Projects`, `ContactSection`, `Footer`, `Navbar`, `VirtualAssistantChat`)
+  - `src/components/LanguageContext.tsx` — Traduções PT/EN/ES e dados dos casos de sucesso
+  - `src/assets/images/` — Ilustrações em desenho linear e assets do projeto
+  - `public/assets/aistudio/` — Logotipos, capturas do SublimStudio (claro/escuro) e avatar do rtcBot
+  - `server.ts` — Servidor Express com rotas `/api/health`, `/api/chat`, `/api/audit`, `/api/estimate`, `/api/contact` e integração Vite/SPA
 
 ---
 
-## 🧪 Como Rodar o Projeto Localmente
+## ⚙️ Configuração de Ambiente
+
+Crie um arquivo `.env` na raiz (baseado em `.env.example`) caso queira ativar o atendimento via Gemini API no backend:
+
+```env
+DISABLE_HMR=
+GEMINI_API_KEY=sua_chave_aqui
+```
+
+> Sem `GEMINI_API_KEY`, o servidor e o **rtcBot** continuam funcionando normalmente utilizando o motor de respostas local.
+
+---
+
+## 🧪 Como Rodar Localmente
 
 ### Pré-requisitos
-* Node.js (v18+)
-* npm ou yarn
+- **Node.js 22+**
+- **npm**
 
-### Passos:
+### Passos
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/ruitobias-eng/dibitechsite.git
+git clone https://github.com/ruitobias-eng/rtcTECH.git
 
-# 2. Acesse o diretório
-cd dibitechsite
+# 2. Entre na pasta do projeto
+cd rtcTECH
 
 # 3. Instale as dependências
 npm install
 
-# 4. Inicie o servidor de desenvolvimento
+# 4. Inicie o servidor de desenvolvimento (porta 3000)
 npm run dev
 ```
 
-Acesse a aplicação no seu navegador em `http://localhost:3000`.
+Acesse a aplicação em `http://localhost:3000`.
+
+### Scripts Disponíveis
+
+| Comando | Descrição |
+| :--- | :--- |
+| `npm run dev` | Inicia o servidor Express + Vite em modo desenvolvimento (`tsx server.ts`) |
+| `npm run build` | Gera o build do frontend (`dist/`) e empacota o servidor (`dist/server.cjs`) |
+| `npm start` | Executa o servidor de produção (`node dist/server.cjs`) |
+| `npm run lint` | Verifica a tipagem TypeScript (`tsc --noEmit`) |
+| `npm run clean` | Remove os artefatos de build (`dist/`) |
 
 ---
 
-## 📦 Como Publicar no GitHub Pages
+## 📦 Deploy (GitHub Pages & Node.js)
 
-Para realizar o deploy estático no **GitHub Pages**:
-
-1. Garanta que o arquivo `vite.config.ts` possua a propriedade `base: './'`.
-2. Gere a build estática de produção:
-   ```bash
-   npm run build
-   ```
-3. O conteúdo da pasta `dist/` gerada pode ser publicado na branch `gh-pages` manualmente ou via **GitHub Actions**.
+- **GitHub Pages (workflow incluído em `.github/workflows/deploy.yml`):** Ao enviar alterações para a branch `main`, o workflow executa `npm install`, `npm run build` e publica a pasta `./dist`.
+- **Servidor Full-Stack (Node.js / Cloud Run):** Execute `npm run build` seguido de `npm start` com `NODE_ENV=production`.
 
 ---
 
-## 📞 Contato & Suporte
+## 📞 Contato
 
-* 📱 **WhatsApp:** [(15) 98100-9064](https://wa.me/5515981009064)
-* 📞 **Telefone:** (15) 3552-2325
-* ✉️ **E-mail:** [engenharia@rtctech.com](mailto:engenharia@rtctech.com)
-* 📍 **Endereço:** Apiaí - SP, Brasil
-* 🌐 **Website:** [www.rtctech.com](https://www.rtctech.com)
+- 📱 **WhatsApp:** [(15) 98100-9064](https://wa.me/5515981009064)
+- 📞 **Telefone:** (15) 3552-2325
+- ✉️ **E-mail:** [engenharia@rtctech.com](mailto:engenharia@rtctech.com)
+- 📍 **Localização:** Apiaí - SP, Brasil
+- 🌐 **Website:** [www.rtctech.com](https://www.rtctech.com)
 
 ---
 
-*© 2026 rtcTECH TI e Automação. Todos os direitos reservados.*
+*© 2027 rtcTECH TI e Automação. Todos os direitos reservados.*

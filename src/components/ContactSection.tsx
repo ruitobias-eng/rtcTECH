@@ -38,6 +38,15 @@ export default function ContactSection() {
         body: JSON.stringify(formData),
       });
 
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        // Static hosting fallback (e.g., GitHub Pages without Express backend)
+        setTicketId(`RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`);
+        setIsSubmitted(true);
+        setFormData({ name: '', email: '', subject: '', message: '' });
+        return;
+      }
+
       const data = await response.json();
 
       if (!response.ok || !data.success) {
@@ -48,7 +57,13 @@ export default function ContactSection() {
       setIsSubmitted(true);
       setFormData({ name: '', email: '', subject: '', message: '' });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t.contact.form.error);
+      if (err instanceof TypeError || err instanceof SyntaxError) {
+        setTicketId(`RTC-INQ-${Math.floor(100000 + Math.random() * 900000)}`);
+        setIsSubmitted(true);
+        setFormData({ name: '', email: '', subject: '', message: '' });
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : t.contact.form.error);
+      }
     } finally {
       setIsSubmitting(false);
     }

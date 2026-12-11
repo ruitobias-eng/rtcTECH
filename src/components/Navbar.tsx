@@ -76,12 +76,12 @@ export default function Navbar() {
             onClick={() => scrollToSection("inicio")}
           >
             <img
-              src="/assets/aistudio/logo_ef4a1549.webp"
+              src="./assets/aistudio/logo_ef4a1549.webp"
               alt="rtcTECH - TI e Automação"
               className="w-12 h-12 rounded-full object-cover border-2 border-yellow-400 shadow-md transition-transform hover:scale-105 block dark:hidden"
             />
             <img
-              src="/assets/aistudio/logo_acc5f123.jpg"
+              src="./assets/aistudio/logo_acc5f123.jpg"
               alt="rtcTECH - TI e Automação"
               className="w-12 h-12 rounded-full object-cover border-2 border-yellow-400 shadow-md transition-transform hover:scale-105 hidden dark:block"
             />
