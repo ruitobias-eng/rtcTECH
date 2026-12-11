@@ -6,7 +6,12 @@ import http from 'node:http';
 import { getClientConfig } from '../src/config/appConfig';
 import { loadServerConfig } from '../src/config/serverConfig';
 import { submitContactMessage, validateContactFields } from '../src/services/contactService';
-import { getLocalBotResponse, MAX_CHAT_MESSAGE_LENGTH, sendChatMessage } from '../src/services/chatService';
+import {
+  detectBrowserAiAvailability,
+  getLocalBotResponse,
+  MAX_CHAT_MESSAGE_LENGTH,
+  sendChatMessage,
+} from '../src/services/chatService';
 import { translations } from '../src/components/LanguageContext';
 import { createApp, validateContactPayload } from '../server';
 
@@ -260,8 +265,12 @@ test('RTC.1.2 & RTC.1.5 Backend /api/contact, /api/chat, /api/health, CORS, rate
     assert.equal(healthJson.status, 'ok');
     assert.equal('services' in healthJson, false);
     assert.deepEqual(healthJson.capabilities, {
+      aiConfigured: true,
+      aiProviders: ['gemini'],
       geminiConfigured: true,
       geminiModel: 'gemini-4-hydrogen',
+      groqConfigured: false,
+      openrouterConfigured: false,
       contactDeliveryProvider: 'webhook',
       contactConfigured: true,
     });
@@ -468,4 +477,240 @@ test('RTC.1.1 CI/CD & Accessibility: GitHub Actions workflow gates and keyboard-
 
   const footerSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/Footer.tsx'), 'utf-8');
   assert.match(footerSrc, /aria-label=\{t\.footer\.backToTop\}/);
+});
+
+test('RTC.1.4 & Free AI Config: AI_PROVIDER preference, Groq & OpenRouter model validation, and zero client secret exposure', () => {
+  const freeConfig = loadServerConfig({
+    AI_PROVIDER: 'groq',
+    GROQ_API_KEY: 'mock-groq-key',
+    GROQ_MODEL: 'llama-3.1-8b-instant',
+    OPENROUTER_API_KEY: 'mock-or-key',
+    OPENROUTER_MODEL: 'meta-llama/llama-3.3-70b-instruct:free',
+  });
+  assert.equal(freeConfig.aiProviderPreference, 'groq');
+  assert.deepEqual(freeConfig.availableAiProviders, ['groq', 'openrouter']);
+  assert.equal(freeConfig.aiConfigured, true);
+  assert.equal(freeConfig.groqModel, 'llama-3.1-8b-instant');
+  assert.equal(freeConfig.openrouterModel, 'meta-llama/llama-3.3-70b-instruct:free');
+
+  const invalidModels = loadServerConfig({
+    AI_PROVIDER: 'unknown-provider',
+    GROQ_MODEL: 'bad model with spaces!',
+    OPENROUTER_MODEL: 'x',
+  });
+  assert.equal(invalidModels.aiProviderPreference, 'auto');
+  assert.equal(invalidModels.groqModel, 'llama-3.1-8b-instant');
+  assert.equal(invalidModels.openrouterModel, 'meta-llama/llama-3.3-70b-instruct:free');
+  assert.ok(invalidModels.warnings.length >= 3);
+
+  const appConfigSource = fs.readFileSync(path.join(process.cwd(), 'src/config/appConfig.ts'), 'utf-8');
+  assert.equal(appConfigSource.includes('GROQ_API_KEY'), false);
+  assert.equal(appConfigSource.includes('OPENROUTER_API_KEY'), false);
+});
+
+test('Free AI /api/chat: Groq fallback when Gemini fails, OpenRouter routing, and 503 when unconfigured', async () => {
+  const chainConfig = loadServerConfig({
+    GEMINI_API_KEY: 'mock-gem',
+    GROQ_API_KEY: 'mock-groq',
+    OPENROUTER_API_KEY: 'mock-or',
+  });
+
+  const calledProviders: string[] = [];
+  const { baseUrl, close } = await startTestHttpServer({
+    serverConfig: chainConfig,
+    aiClient: {
+      models: {
+        generateContent: async () => {
+          calledProviders.push('gemini');
+          throw new Error('Quota exceeded');
+        },
+      },
+    },
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('api.groq.com')) {
+        calledProviders.push('groq');
+        return makeJsonResponse({
+          choices: [{ message: { content: 'Resposta gratuita via Groq.' } }],
+        });
+      }
+      calledProviders.push('openrouter');
+      return makeJsonResponse({
+        choices: [{ message: { content: 'Resposta gratuita via OpenRouter.' } }],
+      });
+    },
+  });
+
+  try {
+    const res = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Qual o contato da rtcTECH?', language: 'pt' }),
+    });
+    assert.equal(res.status, 200);
+    const json = (await res.json()) as Record<string, unknown>;
+    assert.equal(json.success, true);
+    assert.equal(json.source, 'groq-free');
+    assert.equal(json.reply, 'Resposta gratuita via Groq.');
+    assert.deepEqual(calledProviders, ['gemini', 'groq']);
+  } finally {
+    await close();
+  }
+
+  // OpenRouter priority when Groq fails
+  const orPriority = loadServerConfig({
+    AI_PROVIDER: 'groq',
+    GROQ_API_KEY: 'mock-groq',
+    OPENROUTER_API_KEY: 'mock-or',
+  });
+  const orServer = await startTestHttpServer({
+    serverConfig: orPriority,
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('api.groq.com')) {
+        return makeJsonResponse({ error: 'rate limit' }, 429);
+      }
+      return makeJsonResponse({
+        choices: [{ message: { content: 'Resposta gratuita via OpenRouter.' } }],
+      });
+    },
+  });
+
+  try {
+    const res = await fetch(`${orServer.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Automação industrial', language: 'pt' }),
+    });
+    assert.equal(res.status, 200);
+    const json = (await res.json()) as Record<string, unknown>;
+    assert.equal(json.source, 'openrouter-free');
+    assert.equal(json.reply, 'Resposta gratuita via OpenRouter.');
+  } finally {
+    await orServer.close();
+  }
+
+  // No server AI configured returns honest 503 AI_UNCONFIGURED
+  const emptyAiServer = await startTestHttpServer({
+    serverConfig: loadServerConfig({}),
+    aiClient: null,
+  });
+  try {
+    const res = await fetch(`${emptyAiServer.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Olá', language: 'pt' }),
+    });
+    assert.equal(res.status, 503);
+    const json = (await res.json()) as Record<string, unknown>;
+    assert.equal(json.code, 'AI_UNCONFIGURED');
+  } finally {
+    await emptyAiServer.close();
+  }
+});
+
+test('Free AI Client: Chrome Built-in Browser AI (static & fallback) with zero HTTP calls', async () => {
+  assert.equal(await detectBrowserAiAvailability(null), false);
+  assert.equal(
+    await detectBrowserAiAvailability({
+      availability: async () => 'available',
+      create: async () => ({ prompt: async () => 'ok' }),
+    }),
+    true
+  );
+  assert.equal(
+    await detectBrowserAiAvailability({
+      availability: async () => 'unavailable',
+      create: async () => ({ prompt: async () => 'ok' }),
+    }),
+    false
+  );
+  assert.equal(
+    await detectBrowserAiAvailability({
+      availability: async () => 'downloadable',
+      create: async () => ({ prompt: async () => 'ok' }),
+    }),
+    false
+  );
+
+  let httpCalled = false;
+  let destroyed = false;
+  const staticConfig = getClientConfig({ VITE_APP_MODE: 'static' });
+  const browserAiResult = await sendChatMessage('Como funciona CLP Siemens?', [], 'pt', staticConfig, {
+    fetchImpl: async () => {
+      httpCalled = true;
+      return makeJsonResponse({ success: true, reply: 'unexpected' });
+    },
+    browserAi: {
+      availability: async () => 'available',
+      create: async () => ({
+        prompt: async (text) => `Resposta IA local: ${text.slice(0, 20)}`,
+        destroy: () => {
+          destroyed = true;
+        },
+      }),
+    },
+  });
+
+  assert.equal(httpCalled, false);
+  assert.equal(destroyed, true);
+  assert.equal(browserAiResult.source, 'browser-ai');
+  assert.equal(browserAiResult.fallbackUsed, false);
+  assert.equal(browserAiResult.providerLabel, 'browser-nano');
+  assert.match(browserAiResult.reply, /Resposta IA local:/);
+
+  // Fullstack server failure falls back to browser-ai when supported
+  const fullstackConfig = getClientConfig({ VITE_APP_MODE: 'fullstack' });
+  const serverToBrowser = await sendChatMessage('Infraestrutura cloud', [], 'pt', fullstackConfig, {
+    fetchImpl: async () => makeJsonResponse({ success: false, code: 'AI_UNCONFIGURED' }, 503),
+    browserAi: {
+      availability: async () => 'readily',
+      create: async () => ({
+        prompt: async () => 'Resposta IA navegador após fallback.',
+      }),
+    },
+  });
+  assert.equal(serverToBrowser.source, 'browser-ai');
+  assert.equal(serverToBrowser.fallbackUsed, true);
+  assert.equal(serverToBrowser.reply, 'Resposta IA navegador após fallback.');
+});
+
+test('rtcBot Local Conversational Coherence: greetings, app troubleshooting triage, multi-turn history, and contact switch', () => {
+  // 1. Greeting replies conversationally instead of repeating canned menu
+  const greetPt = getLocalBotResponse('olá', 'pt', []);
+  assert.match(greetPt, /Como posso ajudar você hoje/i);
+  assert.equal(/Desenvolvemos sistemas corporativos/i.test(greetPt), false);
+
+  // 2. App problem triggers technical triage (NOT software sales pitch)
+  const appTriage = getLocalBotResponse('estou com problemas no meu app', 'pt', [
+    { sender: 'user', text: 'olá' },
+    { sender: 'bot', text: greetPt },
+  ]);
+  assert.match(appTriage, /Triagem Técnica do seu App/i);
+  assert.match(appTriage, /Plataforma/i);
+  assert.equal(/Desenvolvemos sistemas corporativos/i.test(appTriage), false);
+
+  // 3. Multi-turn continuation retains app troubleshooting context and narrows to HTTP 500
+  const followUp500 = getLocalBotResponse('dá erro 500 quando tento salvar', 'pt', [
+    { sender: 'user', text: 'olá' },
+    { sender: 'bot', text: greetPt },
+    { sender: 'user', text: 'estou com problemas no meu app' },
+    { sender: 'bot', text: appTriage },
+  ]);
+  assert.match(followUp500, /Diagnóstico de Erro em App \/ API/i);
+  assert.match(followUp500, /500/i);
+
+  // 4. Switching to WhatsApp contact does NOT misclassify "whatsapp" as "app"
+  const switchToContact = getLocalBotResponse('quero falar no whatsapp', 'pt', [
+    { sender: 'user', text: 'estou com problemas no meu app' },
+    { sender: 'bot', text: appTriage },
+  ]);
+  assert.match(switchToContact, /Canais Oficiais/i);
+  assert.match(switchToContact, /\(15\) 98100-9064/);
+
+  // 5. EN & ES triage parity
+  const appTriageEn = getLocalBotResponse('my app is not working', 'en', []);
+  assert.match(appTriageEn, /App Technical Triage/i);
+  const appTriageEs = getLocalBotResponse('tengo un problema en mi app', 'es', []);
+  assert.match(appTriageEs, /Triaje Técnico/i);
 });

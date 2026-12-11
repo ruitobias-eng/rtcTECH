@@ -4,6 +4,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { getClientConfig } from "@/config/appConfig";
 import {
   ChatErrorCode,
+  detectBrowserAiAvailability,
   MAX_CHAT_MESSAGE_LENGTH,
   MAX_STORED_CHAT_MESSAGES,
   sendChatMessage,
@@ -19,7 +20,7 @@ interface Message {
   isSystemWelcome?: boolean;
 }
 
-type UiBotMode = "static" | "fullstack" | "fallback";
+type UiBotMode = "static" | "browser-ai" | "fullstack" | "fallback";
 
 function formatNowTime(): string {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -31,6 +32,7 @@ export default function VirtualAssistantChat() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(true);
+  const [browserAiAvailable, setBrowserAiAvailable] = useState(false);
   const [serverAiAvailable, setServerAiAvailable] = useState<boolean | null>(
     config.appMode === "static" ? false : null
   );
@@ -62,6 +64,25 @@ export default function VirtualAssistantChat() {
     }
   }, [isOpen, messages]);
 
+  // Detect free on-device browser AI availability (Chrome LanguageModel / Prompt API)
+  useEffect(() => {
+    let cancelled = false;
+    detectBrowserAiAvailability()
+      .then((available) => {
+        if (!cancelled) {
+          setBrowserAiAvailable(available);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBrowserAiAvailable(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Check server AI capability once when opened in fullstack mode
   useEffect(() => {
     if (!isOpen || config.appMode !== "fullstack" || serverAiAvailable !== null) {
@@ -81,19 +102,15 @@ export default function VirtualAssistantChat() {
         const ct = (res.headers.get("content-type") || "").toLowerCase();
         if (!ct.includes("application/json")) return;
         const data = (await res.json()) as {
-          capabilities?: { geminiConfigured?: boolean };
+          capabilities?: { aiConfigured?: boolean; geminiConfigured?: boolean };
         };
-        if (data?.capabilities?.geminiConfigured === false) {
+        const hasServerAi =
+          data?.capabilities?.aiConfigured ?? data?.capabilities?.geminiConfigured;
+        if (hasServerAi === false) {
           setServerAiAvailable(false);
-          setBotMode("static");
-          setMessages((prev) => {
-            if (prev.length === 1 && prev[0].isSystemWelcome) {
-              return [{ ...prev[0], text: t.chat.welcomeStatic }];
-            }
-            return prev;
-          });
-        } else if (data?.capabilities?.geminiConfigured === true) {
+        } else if (hasServerAi === true) {
           setServerAiAvailable(true);
+          setBotMode("fullstack");
         }
       })
       .catch(() => {
@@ -105,23 +122,38 @@ export default function VirtualAssistantChat() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isOpen, config.appMode, config.apiBaseUrl, serverAiAvailable, t.chat.welcomeStatic]);
+  }, [isOpen, config.appMode, config.apiBaseUrl, serverAiAvailable]);
 
-  // Keep welcome text synchronized when switching language before conversation starts
+  // Keep welcome text and initial badge synchronized with language & detected AI capability
   useEffect(() => {
-    const useStaticWelcome = config.appMode === "static" || serverAiAvailable === false;
+    const useServerAi = config.appMode === "fullstack" && serverAiAvailable !== false;
+    const expectedMode: UiBotMode = useServerAi
+      ? "fullstack"
+      : browserAiAvailable
+      ? "browser-ai"
+      : "static";
+    const expectedWelcome = useServerAi
+      ? t.chat.welcomeFullstack
+      : browserAiAvailable
+      ? t.chat.welcomeBrowserAi
+      : t.chat.welcomeStatic;
+
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].isSystemWelcome) {
-        return [
-          {
-            ...prev[0],
-            text: useStaticWelcome ? t.chat.welcomeStatic : t.chat.welcomeFullstack,
-          },
-        ];
+        setBotMode(expectedMode);
+        return [{ ...prev[0], text: expectedWelcome }];
       }
       return prev;
     });
-  }, [language, config.appMode, serverAiAvailable, t.chat.welcomeStatic, t.chat.welcomeFullstack]);
+  }, [
+    language,
+    config.appMode,
+    serverAiAvailable,
+    browserAiAvailable,
+    t.chat.welcomeStatic,
+    t.chat.welcomeBrowserAi,
+    t.chat.welcomeFullstack,
+  ]);
 
   // Keyboard accessibility: close on Escape
   useEffect(() => {
@@ -173,11 +205,15 @@ export default function VirtualAssistantChat() {
       if (result.source === "server-ai") {
         setBotMode("fullstack");
         setFallbackNotice(null);
+      } else if (result.source === "browser-ai") {
+        setBotMode("browser-ai");
+        setFallbackNotice(result.fallbackUsed ? mapFallbackNotice(result.errorCode) : null);
       } else if (result.source === "local-fallback") {
         setBotMode("fallback");
         setFallbackNotice(mapFallbackNotice(result.errorCode));
       } else {
         setBotMode("static");
+        setBrowserAiAvailable(false);
         setFallbackNotice(null);
       }
 
@@ -196,7 +232,13 @@ export default function VirtualAssistantChat() {
 
   const handleClearHistory = () => {
     setFallbackNotice(null);
-    setBotMode(config.appMode === "static" || serverAiAvailable === false ? "static" : "fullstack");
+    const resetMode: UiBotMode =
+      config.appMode === "fullstack" && serverAiAvailable !== false
+        ? "fullstack"
+        : browserAiAvailable
+        ? "browser-ai"
+        : "static";
+    setBotMode(resetMode);
     setMessages([
       {
         id: "welcome-reset",
@@ -210,6 +252,8 @@ export default function VirtualAssistantChat() {
   const modeBadgeLabel =
     botMode === "fullstack"
       ? t.chat.modeBadgeFullstack
+      : botMode === "browser-ai"
+      ? t.chat.modeBadgeBrowserAi
       : botMode === "fallback"
       ? t.chat.modeBadgeFallback
       : t.chat.modeBadgeStatic;
@@ -217,6 +261,8 @@ export default function VirtualAssistantChat() {
   const modeSubtitle =
     botMode === "fullstack"
       ? t.chat.headerSubtitleFullstack
+      : botMode === "browser-ai"
+      ? t.chat.headerSubtitleBrowserAi
       : botMode === "fallback"
       ? t.chat.headerSubtitleFallback
       : t.chat.headerSubtitleStatic;
@@ -269,7 +315,7 @@ export default function VirtualAssistantChat() {
               <span className="text-xs font-bold text-yellow-400 tracking-wide uppercase">
                 {t.chat.botName}
               </span>
-              {botMode === "fullstack" ? (
+              {botMode === "fullstack" || botMode === "browser-ai" ? (
                 <Sparkles className="w-3 h-3 text-yellow-400" aria-hidden="true" />
               ) : (
                 <Cpu className="w-3 h-3 text-yellow-400" aria-hidden="true" />
@@ -317,6 +363,8 @@ export default function VirtualAssistantChat() {
                         ? "bg-amber-500/20 text-amber-300 border-amber-400/40"
                         : botMode === "fullstack"
                         ? "bg-yellow-400/20 text-yellow-400 border-yellow-400/30"
+                        : botMode === "browser-ai"
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
                         : "bg-sky-500/20 text-sky-300 border-sky-400/30"
                     }`}
                   >

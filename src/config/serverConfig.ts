@@ -1,11 +1,20 @@
 export type ContactDeliveryProvider = 'none' | 'formspree' | 'webhook';
+export type AiProviderName = 'gemini' | 'groq' | 'openrouter';
+export type AiProviderPreference = 'auto' | AiProviderName;
 
 export interface ServerConfig {
   port: number;
   nodeEnv: string;
   isProduction: boolean;
+  aiProviderPreference: AiProviderPreference;
+  availableAiProviders: AiProviderName[];
+  aiConfigured: boolean;
   geminiApiKey: string;
   geminiModel: string;
+  groqApiKey: string;
+  groqModel: string;
+  openrouterApiKey: string;
+  openrouterModel: string;
   allowedOrigins: string[];
   contactDeliveryProvider: ContactDeliveryProvider;
   contactFormspreeFormId: string;
@@ -22,8 +31,11 @@ export interface ServerConfig {
 }
 
 const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_GROQ_MODEL = 'llama-3.1-8b-instant';
+const DEFAULT_OPENROUTER_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
 const DEPRECATED_GEMINI_MODEL_RE = /^(gemini-(1(\.0|\.5)?|2\.0)(-|$)|gemini-pro(-vision)?$)/i;
 const VALID_GEMINI_MODEL_RE = /^(?:models\/)?(?:gemini-|genie-|lyria-)[A-Za-z0-9._-]{2,60}$/i;
+const VALID_OPENAI_COMPAT_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{2,99}$/;
 const FORMSPREE_ID_REGEX = /^[A-Za-z0-9_-]{4,64}$/;
 
 function isPrivateOrLoopbackHost(hostname: string): boolean {
@@ -152,6 +164,58 @@ export function loadServerConfig(env: Record<string, string | undefined> = proce
     }
   }
 
+  const groqApiKey = (env.GROQ_API_KEY || '').trim();
+  const rawGroqModel = (env.GROQ_MODEL || '').trim();
+  let groqModel = DEFAULT_GROQ_MODEL;
+  if (rawGroqModel) {
+    if (!VALID_OPENAI_COMPAT_MODEL_RE.test(rawGroqModel)) {
+      warnings.push(`Invalid GROQ_MODEL value rejected; falling back to "${DEFAULT_GROQ_MODEL}".`);
+    } else {
+      groqModel = rawGroqModel;
+    }
+  }
+
+  const openrouterApiKey = (env.OPENROUTER_API_KEY || '').trim();
+  const rawOpenrouterModel = (env.OPENROUTER_MODEL || '').trim();
+  let openrouterModel = DEFAULT_OPENROUTER_MODEL;
+  if (rawOpenrouterModel) {
+    if (!VALID_OPENAI_COMPAT_MODEL_RE.test(rawOpenrouterModel)) {
+      warnings.push(
+        `Invalid OPENROUTER_MODEL value rejected; falling back to "${DEFAULT_OPENROUTER_MODEL}".`
+      );
+    } else {
+      openrouterModel = rawOpenrouterModel;
+    }
+  }
+
+  const rawAiPreference = (env.AI_PROVIDER || '').trim().toLowerCase();
+  let aiProviderPreference: AiProviderPreference = 'auto';
+  if (
+    rawAiPreference === 'auto' ||
+    rawAiPreference === 'gemini' ||
+    rawAiPreference === 'groq' ||
+    rawAiPreference === 'openrouter'
+  ) {
+    aiProviderPreference = rawAiPreference;
+  } else if (rawAiPreference) {
+    warnings.push(`Unknown AI_PROVIDER "${env.AI_PROVIDER}"; defaulting to "auto".`);
+  }
+
+  const configuredMap: Record<AiProviderName, boolean> = {
+    gemini: Boolean(geminiApiKey),
+    groq: Boolean(groqApiKey),
+    openrouter: Boolean(openrouterApiKey),
+  };
+
+  const defaultOrder: AiProviderName[] = ['gemini', 'groq', 'openrouter'];
+  const orderedCandidates: AiProviderName[] =
+    aiProviderPreference === 'auto'
+      ? defaultOrder
+      : [aiProviderPreference, ...defaultOrder.filter((p) => p !== aiProviderPreference)];
+
+  const availableAiProviders = orderedCandidates.filter((provider) => configuredMap[provider]);
+  const aiConfigured = availableAiProviders.length > 0;
+
   const parsedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
   warnings.push(...parsedOrigins.warnings);
 
@@ -199,8 +263,15 @@ export function loadServerConfig(env: Record<string, string | undefined> = proce
     port,
     nodeEnv,
     isProduction,
+    aiProviderPreference,
+    availableAiProviders,
+    aiConfigured,
     geminiApiKey,
     geminiModel,
+    groqApiKey,
+    groqModel,
+    openrouterApiKey,
+    openrouterModel,
     allowedOrigins: parsedOrigins.origins,
     contactDeliveryProvider,
     contactFormspreeFormId: validFormspreeId,

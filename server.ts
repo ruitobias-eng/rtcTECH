@@ -339,6 +339,11 @@ export async function createApp(options: CreateAppOptions = {}) {
 
   // Honest Health Endpoint (no fabricated service status)
   app.get("/api/health", generalApiLimiter, (_req, res) => {
+    const aiProviders = [...serverConfig.availableAiProviders];
+    if (options.aiClient && !aiProviders.includes("gemini")) {
+      aiProviders.unshift("gemini");
+    }
+
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
@@ -346,8 +351,12 @@ export async function createApp(options: CreateAppOptions = {}) {
       environment: serverConfig.nodeEnv,
       uptimeSeconds: Math.floor(process.uptime()),
       capabilities: {
+        aiConfigured: aiProviders.length > 0,
+        aiProviders,
         geminiConfigured: Boolean(serverConfig.geminiApiKey || options.aiClient),
         geminiModel: serverConfig.geminiModel,
+        groqConfigured: Boolean(serverConfig.groqApiKey),
+        openrouterConfigured: Boolean(serverConfig.openrouterApiKey),
         contactDeliveryProvider: serverConfig.contactDeliveryProvider,
         contactConfigured: serverConfig.contactDeliveryConfigured,
       },
@@ -658,7 +667,7 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
     }
   });
 
-  // Virtual Assistant Chat Endpoint (Gemini-backed only; client handles static/fallback explicitly)
+  // Virtual Assistant Chat Endpoint (multi-provider Free AI; client handles static/browser-ai/fallback explicitly)
   app.post("/api/chat", chatLimiter, async (req, res) => {
     try {
       const body = req.body as Record<string, unknown>;
@@ -677,7 +686,12 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
       }
 
       const client = getAIClient();
-      if (!client) {
+      const providersToTry = [...serverConfig.availableAiProviders];
+      if (client && !providersToTry.includes("gemini")) {
+        providersToTry.unshift("gemini");
+      }
+
+      if (providersToTry.length === 0) {
         log("warn", "[chat] unavailable reason=AI_UNCONFIGURED");
         return res.status(503).json({
           success: false,
@@ -687,7 +701,9 @@ Return strictly VALID JSON without markdown formatting around it if possible, or
       }
 
       const systemInstruction = `Você é o **rtcBot**, assistente técnico virtual da **rtcTECH TI & Automação** (Apiaí - SP, Brasil).
-Atue exclusivamente no atendimento comercial, suporte técnico de TI, software sob medida, nuvem e automação industrial da rtcTECH.
+Atue com coerência ao histórico da conversa e foco prático:
+- Se o usuário relatar erro, lentidão, travamento ou problema em app, sistema, API, banco ou rede, faça triagem técnica objetiva primeiro e peça 2-3 detalhes úteis (plataforma, código/sintoma exato e contexto), sem enviar texto comercial genérico.
+- Para projetos, automação industrial (CLP, SCADA, IHM, Indústria 5.0), nuvem, cibersegurança ou software sob medida, oriente tecnicamente e ofereça os canais oficiais sem inventar preços ou prazos fixos.
 Canais oficiais:
 - WhatsApp: (15) 98100-9064
 - Telefone: (15) 3552-2325
@@ -695,63 +711,182 @@ Canais oficiais:
 - Equipe: Eng. Rodrigo Carvalho e Eng. Rui Tobias Carvalho
 Idioma preferencial do usuário nesta requisição: ${language}. Responda no mesmo idioma do usuário com clareza e objetividade.`;
 
-      const formattedContents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+      const cappedHistory: Array<{ sender: "user" | "bot"; text: string }> = [];
       if (Array.isArray(body?.history)) {
-        const cappedHistory = body.history.slice(-12);
-        for (const rawItem of cappedHistory) {
+        for (const rawItem of body.history.slice(-12)) {
           if (!rawItem || typeof rawItem !== "object") continue;
           const item = rawItem as Record<string, unknown>;
           const text = typeof item.text === "string" ? stripControlChars(item.text).slice(0, 1000) : "";
           if (!text) continue;
-          formattedContents.push({
-            role: item.sender === "user" ? "user" : "model",
-            parts: [{ text }],
+          cappedHistory.push({
+            sender: item.sender === "user" ? "user" : "bot",
+            text,
           });
         }
       }
 
-      formattedContents.push({
-        role: "user",
-        parts: [{ text: rawMessage }],
-      });
+      let hadTimeout = false;
 
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error("AI_TIMEOUT")), 15000);
-      });
+      for (const provider of providersToTry) {
+        if (provider === "gemini" && client) {
+          try {
+            const formattedContents = [
+              ...cappedHistory.map((item) => ({
+                role: item.sender === "user" ? "user" : "model",
+                parts: [{ text: item.text }],
+              })),
+              { role: "user", parts: [{ text: rawMessage }] },
+            ];
 
-      const geminiResponse = await Promise.race([
-        client.models.generateContent({
-          model: serverConfig.geminiModel,
-          contents: formattedContents,
-          config: { systemInstruction },
-        }),
-        timeoutPromise,
-      ]);
+            const timeoutPromise = new Promise<never>((_, reject) => {
+              setTimeout(() => reject(new Error("AI_TIMEOUT")), 15000);
+            });
 
-      const replyText = typeof geminiResponse.text === "string" ? geminiResponse.text.trim() : "";
-      if (!replyText) {
-        log("error", "[chat] empty upstream reply");
-        return res.status(502).json({
-          success: false,
-          code: "AI_UPSTREAM_ERROR",
-          error: "AI service returned an empty response.",
-        });
+            const geminiResponse = await Promise.race([
+              client.models.generateContent({
+                model: serverConfig.geminiModel,
+                contents: formattedContents,
+                config: { systemInstruction },
+              }),
+              timeoutPromise,
+            ]);
+
+            const replyText = typeof geminiResponse.text === "string" ? geminiResponse.text.trim() : "";
+            if (replyText) {
+              log("info", `[chat] answered source=gemini model=${serverConfig.geminiModel}`);
+              return res.json({
+                success: true,
+                reply: replyText,
+                source: "gemini",
+                model: serverConfig.geminiModel,
+              });
+            }
+          } catch (err) {
+            if (err instanceof Error && err.message === "AI_TIMEOUT") {
+              hadTimeout = true;
+            }
+            log("warn", "[chat] provider_failed source=gemini");
+          }
+        }
+
+        if (provider === "groq" && serverConfig.groqApiKey) {
+          try {
+            const groqResponse = await fetchWithTimeout(
+              fetchImpl,
+              "https://api.groq.com/openai/v1/chat/completions",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${serverConfig.groqApiKey}`,
+                },
+                body: JSON.stringify({
+                  model: serverConfig.groqModel,
+                  temperature: 0.4,
+                  max_tokens: 700,
+                  messages: [
+                    { role: "system", content: systemInstruction },
+                    ...cappedHistory.map((item) => ({
+                      role: item.sender === "user" ? "user" : "assistant",
+                      content: item.text,
+                    })),
+                    { role: "user", content: rawMessage },
+                  ],
+                }),
+              },
+              15000
+            );
+
+            if (groqResponse.ok) {
+              const data = (await groqResponse.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const replyText = data?.choices?.[0]?.message?.content?.trim() || "";
+              if (replyText) {
+                log("info", `[chat] answered source=groq-free model=${serverConfig.groqModel}`);
+                return res.json({
+                  success: true,
+                  reply: replyText,
+                  source: "groq-free",
+                  model: serverConfig.groqModel,
+                });
+              }
+            }
+            log("warn", `[chat] provider_failed source=groq-free status=${groqResponse.status}`);
+          } catch (err) {
+            if (err instanceof Error && err.name === "AbortError") {
+              hadTimeout = true;
+            }
+            log("warn", "[chat] provider_failed source=groq-free");
+          }
+        }
+
+        if (provider === "openrouter" && serverConfig.openrouterApiKey) {
+          try {
+            const orResponse = await fetchWithTimeout(
+              fetchImpl,
+              "https://openrouter.ai/api/v1/chat/completions",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${serverConfig.openrouterApiKey}`,
+                  "X-Title": "rtcTECH",
+                },
+                body: JSON.stringify({
+                  model: serverConfig.openrouterModel,
+                  temperature: 0.4,
+                  max_tokens: 700,
+                  messages: [
+                    { role: "system", content: systemInstruction },
+                    ...cappedHistory.map((item) => ({
+                      role: item.sender === "user" ? "user" : "assistant",
+                      content: item.text,
+                    })),
+                    { role: "user", content: rawMessage },
+                  ],
+                }),
+              },
+              15000
+            );
+
+            if (orResponse.ok) {
+              const data = (await orResponse.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const replyText = data?.choices?.[0]?.message?.content?.trim() || "";
+              if (replyText) {
+                log("info", `[chat] answered source=openrouter-free model=${serverConfig.openrouterModel}`);
+                return res.json({
+                  success: true,
+                  reply: replyText,
+                  source: "openrouter-free",
+                  model: serverConfig.openrouterModel,
+                });
+              }
+            }
+            log("warn", `[chat] provider_failed source=openrouter-free status=${orResponse.status}`);
+          } catch (err) {
+            if (err instanceof Error && err.name === "AbortError") {
+              hadTimeout = true;
+            }
+            log("warn", "[chat] provider_failed source=openrouter-free");
+          }
+        }
       }
 
-      log("info", `[chat] answered source=gemini model=${serverConfig.geminiModel}`);
-      return res.json({
-        success: true,
-        reply: replyText,
-        source: "gemini",
-        model: serverConfig.geminiModel,
-      });
-    } catch (error) {
-      const isTimeout = error instanceof Error && error.message === "AI_TIMEOUT";
-      log("error", `[chat] upstream_error timeout=${isTimeout}`);
-      return res.status(isTimeout ? 504 : 502).json({
+      log("error", `[chat] all_providers_failed timeout=${hadTimeout}`);
+      return res.status(hadTimeout ? 504 : 502).json({
         success: false,
-        code: isTimeout ? "AI_TIMEOUT" : "AI_UPSTREAM_ERROR",
-        error: isTimeout ? "AI request timed out." : "AI service temporarily unavailable.",
+        code: hadTimeout ? "AI_TIMEOUT" : "AI_UPSTREAM_ERROR",
+        error: hadTimeout ? "AI request timed out." : "AI service temporarily unavailable.",
+      });
+    } catch {
+      log("error", "[chat] unexpected_error");
+      return res.status(502).json({
+        success: false,
+        code: "AI_UPSTREAM_ERROR",
+        error: "AI service temporarily unavailable.",
       });
     }
   });
