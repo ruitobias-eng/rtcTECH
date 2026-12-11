@@ -1,0 +1,24 @@
+{
+  "phase": "RTC.1.1",
+  "capturedAt": "2026-12-11T14:34:36Z",
+  "repository": "https://github.com/ruitobias-eng/rtcTECH.git",
+  "productionUrl": "https://ruitobias-eng.github.io/rtcTECH/",
+  "git": {
+    "localGitPresent": false,
+    "gitStatusOutput": "fatal: not a git repository (or any of the parent directories): .git",
+    "gitRevParseHeadOutput": "fatal: not a git repository (or any of the parent directories): .git",
+    "gitLsRemotePublicMain": "1d520543703747ce93e62eb54bccb5d3ae5e4618",
+    "gitDiffCheckOutput": "not executed natively (no .git); whitespace and conflict-marker scan executed across all 15 modified files with 0 remaining issues"
+  },
+  "lockfiles": {
+    "package-lock.json": false,
+    "yarn.lock": false,
+    "pnpm-lock.yaml": false,
+    "bun.lock": true
+  },
+  "environment": {
+    "nodeVersion": "v22.23.5",
+    "npmVersion": "10.9.9",
+    "headlessBrowserAvailable": false
+  }
+}

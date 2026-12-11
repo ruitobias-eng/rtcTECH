@@ -20,8 +20,10 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-border">
           {/* Brand Column */}
           <div className="space-y-4">
-            <div
-              className="flex items-center gap-3 cursor-pointer group"
+            <button
+              type="button"
+              aria-label={t.footer.backToTop}
+              className="flex items-center gap-3 cursor-pointer group text-left"
               onClick={scrollToTop}
             >
               <img
@@ -42,7 +44,7 @@ export default function Footer() {
                   TI & Automação
                 </p>
               </div>
-            </div>
+            </button>
 
             <p className="text-sm text-muted-foreground leading-relaxed">
               {t.footer.description}

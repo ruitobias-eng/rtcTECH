@@ -1,0 +1,73 @@
+{
+  "phase": "RTC.1.1",
+  "classification": "PARCIALMENTE APROVADA",
+  "generatedAt": "2026-12-11T14:35:00Z",
+  "commands": [
+    {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "status": "PASS",
+      "warnings": 0
+    },
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "status": "PASS",
+      "totalTests": 10,
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "command": "npx vite build",
+      "exitCode": 0,
+      "status": "PASS",
+      "warnings": 1,
+      "warningNote": "Chunk size > 500 kB warning on index JS bundle (746.79 kB)"
+    },
+    {
+      "command": "Static artifact validation (CI parity checks)",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0,
+      "status": "PASS",
+      "outputs": ["dist/index.html", "dist/assets/", "dist/server.cjs (32.8kb)"]
+    },
+    {
+      "command": "Full-stack CJS startup + /api/health + production SPA HTML serving",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "Whitespace & conflict-marker scan (git diff --check equivalent)",
+      "exitCode": 0,
+      "status": "PASS",
+      "issuesAfterFix": 0
+    },
+    {
+      "command": "Headless browser visual testing (320px-2560px) & console check",
+      "exitCode": null,
+      "status": "BLOCKED_ENV",
+      "reason": "No Chromium, Chrome, Firefox, or Playwright binary available in sandbox container"
+    }
+  ],
+  "ciPipeline": {
+    "workflowFile": ".github/workflows/deploy.yml",
+    "reproducibleNpmCiWhenLockfileExists": true,
+    "packageLockJsonPresentInWorkspace": false,
+    "gates": [
+      "actions/checkout@v4",
+      "actions/setup-node@v4 (node 22)",
+      "conditional npm ci / npm install",
+      "npm run lint",
+      "npm test",
+      "npx vite build",
+      "Validate build artifacts",
+      "actions/configure-pages@v5",
+      "actions/upload-pages-artifact@v3",
+      "deploy job needs: build -> actions/deploy-pages@v4"
+    ]
+  }
+}

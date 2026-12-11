@@ -65,7 +65,9 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-20">
           {/* Logo rtcTECH */}
-          <div
+          <button
+            type="button"
+            aria-label="rtcTECH - Início"
             className={`flex items-center cursor-pointer transition-all duration-300 ${styles.logoContainer} rounded-full p-1`}
             onClick={() => scrollToSection("inicio")}
           >
@@ -79,7 +81,7 @@ export default function Navbar() {
               alt="rtcTECH - TI e Automação"
               className="w-12 h-12 rounded-full object-cover border-2 border-yellow-400 shadow-md transition-transform hover:scale-105 hidden dark:block"
             />
-          </div>
+          </button>
 
           {/* Menu Desktop */}
           <div className="hidden md:flex items-center gap-8">
@@ -101,6 +103,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={toggleTheme}
+                aria-label={resolvedTheme === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
                 title={resolvedTheme === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
                 className={`p-2.5 rounded-xl transition-all duration-300 ${styles.themeButton} cursor-pointer`}
               >
@@ -119,6 +122,8 @@ export default function Navbar() {
           {/* Mobile Toggle */}
           <button
             type="button"
+            aria-label={isMobileMenuOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"}
+            aria-expanded={isMobileMenuOpen}
             className={`md:hidden p-3 rounded-xl border border-border bg-background hover:bg-accent hover:text-accent-foreground transition-all duration-200`}
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
@@ -147,7 +152,7 @@ export default function Navbar() {
                 <span className={`text-sm ${styles.textSecondary}`}>Idioma:</span>
                 <LanguageSwitcher />
               </div>
-              
+
               <div className="flex items-center justify-between px-2">
                 <span className={`text-sm ${styles.textSecondary}`}>Tema:</span>
                 <button

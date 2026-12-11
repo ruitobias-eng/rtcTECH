@@ -450,3 +450,22 @@ test('Case 17 & RTC.1.5 Config hygiene: ThemeContext light/dark/system, vite all
   assert.equal(serverSrc.includes('import.meta.url'), false);
   assert.equal(serverSrc.includes('fileURLToPath'), false);
 });
+
+test('RTC.1.1 CI/CD & Accessibility: GitHub Actions workflow gates and keyboard-accessible navigation', () => {
+  const workflowSrc = fs.readFileSync(path.join(process.cwd(), '.github/workflows/deploy.yml'), 'utf-8');
+  assert.match(workflowSrc, /node-version:\s*22/);
+  assert.match(workflowSrc, /if \[ -f package-lock\.json \]; then\s+npm ci/);
+  assert.match(workflowSrc, /npm run lint/);
+  assert.match(workflowSrc, /npm test/);
+  assert.match(workflowSrc, /npx vite build/);
+  assert.match(workflowSrc, /Validate build artifacts/);
+  assert.match(workflowSrc, /needs:\s*build/);
+  assert.match(workflowSrc, /actions\/deploy-pages@v4/);
+
+  const navbarSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/Navbar.tsx'), 'utf-8');
+  assert.match(navbarSrc, /aria-expanded=\{isMobileMenuOpen\}/);
+  assert.match(navbarSrc, /aria-label="rtcTECH - Início"/);
+
+  const footerSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/Footer.tsx'), 'utf-8');
+  assert.match(footerSrc, /aria-label=\{t\.footer\.backToTop\}/);
+});

@@ -23,16 +23,48 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies (reproducible when lockfile exists)
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript Lint
+        run: npm run lint
+
+      - name: Run Automated Tests
+        run: npm test
 
       - name: Build static site with Vite
+        env:
+          VITE_APP_MODE: ${{ vars.VITE_APP_MODE || 'static' }}
+          VITE_CONTACT_PROVIDER: ${{ vars.VITE_CONTACT_PROVIDER || 'none' }}
+          VITE_FORMSPREE_FORM_ID: ${{ vars.VITE_FORMSPREE_FORM_ID || '' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
         run: npx vite build
+
+      - name: Validate build artifacts
+        run: |
+          test -s dist/index.html
+          ls dist/assets/*.js >/dev/null
+          ls dist/assets/*.css >/dev/null
+          test -s dist/assets/aistudio/BIbol01_1a10ea99.jpg
+          test -s dist/assets/aistudio/logo_ef4a1549.webp
+          test -s dist/assets/aistudio/logo_acc5f123.jpg
+          test -s dist/assets/aistudio/image_473a382c.png
+          test -s dist/assets/aistudio/image_77fb8c7f.png
+          test ! -e dist/server.cjs
+          if grep -rnE "GEMINI_API_KEY|RTC-INQ-" dist/; then
+            echo "ERROR: Forbidden secret or fake protocol reference found in dist/"
+            exit 1
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
